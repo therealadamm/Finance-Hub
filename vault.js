@@ -109,7 +109,7 @@ export async function bioOpen() {
     await bio().verifyIdentity({ reason: 'Unlock FinanceHub', title: 'FinanceHub' });
     const { password } = await bio().getCredentials({ server: SERVER });
     const key = await crypto.subtle.importKey('raw', unb64(password), 'AES-GCM', true, ['encrypt', 'decrypt']);
-    return decryptWith(key, parse(raw()));
+    try { return await decryptWith(key, parse(raw())); } catch { throw new Error('the saved fingerprint key is out of date'); }
   }
   const bio = JSON.parse(localStorage.getItem(BIO));
   const wrap = await prfKey(unb64(bio.id));

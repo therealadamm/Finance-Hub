@@ -422,12 +422,16 @@ const ACT = {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
   bio: async () => {
-    try { Object.assign(S, await vault.bioOpen()); S.msg = ''; render(); } catch { fail('Fingerprint did not work. Use your passphrase.'); }
+    try { Object.assign(S, await vault.bioOpen()); S.msg = ''; render(); } catch (e) {
+      // Show the real reason so it can be fixed; cancelling is not an error worth explaining.
+      const why = String(e?.message || e?.code || e);
+      fail(/cancel/i.test(why) ? '' : `Fingerprint did not work (${why}). Unlock with your passphrase, then turn fingerprint off and on again in Settings.`);
+    }
   },
   biotoggle: async () => {
     if (vault.bioOn()) { vault.bioOff(); return render(); }
     try { await vault.bioEnable(S.box); render(); } catch (e) {
-      alert(e.message === 'no-prf' ? "This phone's browser can't do fingerprint unlock for this app yet." : 'Fingerprint unlock was not turned on.');
+      alert(e.message === 'no-prf' ? "This phone's browser can't do fingerprint unlock for this app yet." : `Fingerprint unlock was not turned on (${e?.message || e?.code || e}).`);
     }
   },
   erase: () => {
