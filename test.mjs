@@ -30,8 +30,7 @@ assert.equal(verdict(0, ctx).tone, 'none');
 const plan = { income: 1100, items: [{ id: 'b', amount: 100, kind: 'bill' }, { id: 'a', amount: 600 }, { id: 'g', amount: 400, kind: 'goal' }] };
 const p = payday(plan, { done: { a: true }, amounts: { g: '300' } });
 assert.equal(p.left, 100);
-assert.equal(p.bills, 100);
-assert.equal(p.count, 2);
+assert.equal(p.count, 3);
 assert.equal(p.goalDiff, -100);
 assert.equal(p.done, 1);
 

@@ -17,15 +17,15 @@ const ROLES = {
   guiltfree: { label: 'Guilt-free', color: '#E3B55B' },
   buffer: { label: 'Buffer', color: '#9C7A45' },
   goals: { label: 'Goals', color: '#7C6A4A' },
-  spending: { label: 'Daily spending', color: '#6E7787' },
-  setaside: { label: 'Earmarked', color: '#848D9D' },
+  spending: { label: 'Planned spending', color: '#6E7787' },
+  setaside: { label: 'Planned spending (tabung)', color: '#6E7787' },
   idle: { label: 'No job yet', color: '#B07B6E' },
   reserved: { label: 'Reserved to pay', color: '#566073' },
   emergency: { label: 'Emergency fund', color: '#3A4250' },
   invest: { label: 'Invested' },
   locked: { label: 'Locked' },
 };
-const BAR_ORDER = ['emergency', 'reserved', 'goals', 'setaside', 'idle', 'spending', 'buffer', 'guiltfree'];
+const BAR_ORDER = ['emergency', 'reserved', 'goals', 'idle', 'spending', 'buffer', 'guiltfree'];
 
 const ICON = {
   home: 'M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-3H4z',
@@ -122,7 +122,8 @@ function updatedText() {
 function viewHome() {
   const s = core.summary(S.data);
   const goalsTotal = Object.entries(s.t).filter(([r]) => r.startsWith('goal:')).reduce((a, [, v]) => a + v, 0);
-  const bar = BAR_ORDER.map((r) => [r, r === 'goals' ? goalsTotal : s.t[r] || 0]).filter(([, v]) => v > 0);
+  const pot = { goals: goalsTotal, spending: (s.t.spending || 0) + (s.t.setaside || 0) }; // tabung like sports/skincare count as planned spending
+  const bar = BAR_ORDER.map((r) => [r, pot[r] ?? s.t[r] ?? 0]).filter(([, v]) => v > 0);
   const actions = `
     <button class="icon-btn" data-act="hide" aria-label="${S.hide ? 'Show balances' : 'Hide balances'}">${icon(S.hide ? 'eyeOff' : 'eye', 18)}</button>
     <button class="icon-btn" data-act="sheet" data-sheet="settings" aria-label="Settings">${icon('gear', 18)}</button>
@@ -140,7 +141,7 @@ function viewHome() {
   <section class="panel">
     <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash))}</div>
     <div class="bar">${bar.map(([r, v]) => `<i style="flex:${v};background:${ROLES[r].color}"></i>`).join('')}</div>
-    ${bar.slice().reverse().map(([r, v]) => `<div class="legend"><b style="background:${ROLES[r].color}"></b><span class="grow"><span>${ROLES[r].label}</span>${['setaside', 'idle', 'reserved'].includes(r) ? `<span class="hint">${esc(namesFor(r))}</span>` : ''}</span>${n(rm(v).slice(3))}</div>`).join('')}
+    ${bar.slice().reverse().map(([r, v]) => `<div class="legend"><b style="background:${ROLES[r].color}"></b><span class="grow"><span>${ROLES[r].label}</span>${['idle', 'reserved'].includes(r) ? `<span class="hint">${esc(namesFor(r))}</span>` : ''}</span>${n(rm(v).slice(3))}</div>`).join('')}
   </section>
   <section class="panel">
     <div class="label-row"><h2>Net worth</h2><span class="big2">${n(rm(s.netWorth))}</span></div>
@@ -195,19 +196,16 @@ function viewPay() {
       : `Goals get ${rm(p.goalDiff)} more than usual. They move forward about ${days} days.`;
   }
   const allDone = p.count > 0 && p.done === p.count;
-  const row = (it) => {
+  const rows = plan.items.map((it) => {
     const done = !!check.done[it.id];
     const val = p.amount(it);
     const changed = num(val) !== it.amount;
-    const tick = it.kind === 'bill' ? '' : `<button class="tick ${done ? 'on' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Moved: ${esc(it.name)}"><span>${icon('check', 14)}</span></button>`;
-    return `<div class="pay-row ${it.kind === 'bill' ? 'bill' : ''}">${tick}
+    return `<div class="pay-row">
+      <button class="tick ${done ? 'on' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Done: ${esc(it.name)}"><span>${icon('check', 14)}</span></button>
       <div class="grow"><span class="${done ? 'muted' : ''}">${esc(it.name)}</span><span class="hint">${esc(it.dest || '')}</span></div>
       <input class="amt num ${changed ? 'changed' : ''}" inputmode="decimal" data-pay="${it.id}" value="${esc(val)}" aria-label="${esc(it.name)} amount">
     </div>`;
-  };
-  const billItems = plan.items.filter((it) => it.kind === 'bill');
-  const rows = plan.items.filter((it) => it.kind !== 'bill').map(row).join('')
-    + (billItems.length ? `<details class="bills"><summary><span class="grow"><span>Bills and spending</span><span class="hint">Stays in MAE Savings · ${billItems.length} items</span></span>${n(rm(p.bills).slice(3))}</summary>${billItems.map(row).join('')}</details>` : '');
+  }).join('');
   return `${header('Payday', `${monthLabel(check.month)} · take-home ${n(rm(plan.income))}`, `<button class="pill" data-act="sheet" data-sheet="plan">Edit plan</button>`)}
   <section class="panel">
     <div class="label-row"><span class="muted">Left to assign</span><span class="hint">${p.done} of ${p.count} moved</span></div>
