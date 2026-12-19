@@ -119,3 +119,9 @@ details .stack { margin-top: 8px; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.bills { border-top: 1px solid rgba(255,255,255,0.06); }
+.bills summary { gap: 12px; min-height: 60px; padding-left: 56px; }
+.pay-row.bill { padding-left: 56px; min-height: 52px; }
+.line .del { width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; background: rgba(224,122,107,0.14); color: var(--bad); font-size: 18px; line-height: 1; }
+.file { display: flex; align-items: center; cursor: pointer; }

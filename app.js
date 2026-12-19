@@ -191,16 +191,19 @@ function viewPay() {
       : `Goals get ${rm(p.goalDiff)} more than usual. They move forward about ${days} days.`;
   }
   const allDone = p.count > 0 && p.done === p.count;
-  const rows = plan.items.map((it) => {
+  const row = (it) => {
     const done = !!check.done[it.id];
     const val = p.amount(it);
     const changed = num(val) !== it.amount;
-    return `<div class="pay-row">
-      <button class="tick ${done ? 'on' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Moved: ${esc(it.name)}"><span>${icon('check', 14)}</span></button>
+    const tick = it.kind === 'bill' ? '' : `<button class="tick ${done ? 'on' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Moved: ${esc(it.name)}"><span>${icon('check', 14)}</span></button>`;
+    return `<div class="pay-row ${it.kind === 'bill' ? 'bill' : ''}">${tick}
       <div class="grow"><span class="${done ? 'muted' : ''}">${esc(it.name)}</span><span class="hint">${esc(it.dest || '')}</span></div>
       <input class="amt num ${changed ? 'changed' : ''}" inputmode="decimal" data-pay="${it.id}" value="${esc(val)}" aria-label="${esc(it.name)} amount">
     </div>`;
-  }).join('');
+  };
+  const billItems = plan.items.filter((it) => it.kind === 'bill');
+  const rows = plan.items.filter((it) => it.kind !== 'bill').map(row).join('')
+    + (billItems.length ? `<details class="bills"><summary><span class="grow"><span>Bills and spending</span><span class="hint">Stays in MAE Savings · ${billItems.length} items</span></span>${n(rm(p.bills).slice(3))}</summary>${billItems.map(row).join('')}</details>` : '');
   return `${header('Payday', `${monthLabel(check.month)} · take-home ${n(rm(plan.income))}`, `<button class="pill" data-act="sheet" data-sheet="plan">Edit plan</button>`)}
   <section class="panel">
     <div class="label-row"><span class="muted">Left to assign</span><span class="hint">${p.done} of ${p.count} moved</span></div>
@@ -282,7 +285,7 @@ function sheetBar(title, saveLabel = 'Save', form = '') {
 function sheetUpdate() {
   const groups = S.data.accounts.map((a) => {
     const rows = S.data.lines.filter((l) => l.account === a.id).map((l) =>
-      `<label class="line">${esc(l.name)}<input class="num" inputmode="decimal" name="${l.id}" value="${esc(l.amount)}"></label>`).join('');
+      `<div class="line"><button type="button" class="del" data-act="delline" data-id="${l.id}" aria-label="Remove ${esc(l.name)}">×</button><label for="u-${l.id}" class="grow">${esc(l.name)}</label><input id="u-${l.id}" class="num" inputmode="decimal" name="${l.id}" value="${esc(l.amount)}"></div>`).join('');
     return rows ? `<h3>${esc(a.name)}</h3>${rows}` : '';
   }).join('');
   return `${sheetBar('Update balances', 'Save', 'f-update')}
@@ -333,6 +336,8 @@ function sheetSettings() {
   <div class="stack pad">
     <button class="row-btn" data-act="lock">Lock now</button>
     <button class="row-btn" data-act="backup">Save an encrypted backup</button>
+    <label class="row-btn file">Load a file from Claude<input type="file" accept=".json,application/json" data-input="import" hidden></label>
+    <p class="hint">For plan or goal changes Claude prepares for you. It only replaces the parts that are in the file.</p>
     <p class="hint">The backup opens only with your passphrase. Keep a copy in Google Drive in case this phone is lost or reset.</p>
     <details><summary class="row-btn">Change passphrase</summary>
       <form data-form="repass" class="stack"><label>New passphrase<input name="p1" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -356,6 +361,12 @@ const ACT = {
   newmonth: async () => {
     const [y, m] = S.data.check.month.split('-').map(Number);
     S.data.check = { month: new Date(y, m, 1).toISOString().slice(0, 7), done: {}, amounts: {} };
+    await save(); render();
+  },
+  delline: async (el) => {
+    const line = S.data.lines.find((l) => l.id === el.dataset.id);
+    if (!confirm(`Remove ${line.name}? Do this once its money has been paid out or moved.`)) return;
+    S.data.lines = S.data.lines.filter((l) => l !== line);
     await save(); render();
   },
   delgoal: async (el) => {
@@ -441,6 +452,18 @@ const FORM = {
   },
 };
 
+const IMPORTABLE = { accounts: 'accounts', lines: 'balances', goals: 'goals', payday: 'payday plan' };
+async function importFile(file) {
+  let incoming;
+  try { incoming = JSON.parse(await file.text()); } catch { return alert('That file could not be read.'); }
+  const keys = Object.keys(IMPORTABLE).filter((k) => k in incoming);
+  if (!keys.length) return alert('That file has nothing the app can use.');
+  if (!confirm(`Replace your ${keys.map((k) => IMPORTABLE[k]).join(', ')} with the ones in this file?`)) return;
+  for (const k of keys) S.data[k] = incoming[k];
+  if (keys.includes('payday')) S.data.check.amounts = {};
+  await save(); S.sheet = null; render();
+}
+
 function fail(msg) { S.msg = msg; render(); }
 
 root.addEventListener('click', (e) => {
@@ -464,6 +487,7 @@ root.addEventListener('input', (e) => {
 });
 
 root.addEventListener('change', async (e) => {
+  if (e.target.dataset.input === 'import') return importFile(e.target.files[0]);
   const id = e.target.dataset.pay;
   if (!id) return;
   S.data.check.amounts[id] = e.target.value;

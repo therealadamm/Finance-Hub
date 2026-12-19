@@ -81,8 +81,10 @@ export function payday(plan, check) {
   const total = plan.items.reduce((s, it) => s + (Number(amount(it)) || 0), 0);
   const goalUsual = plan.items.filter((it) => it.kind === 'goal').reduce((s, it) => s + it.amount, 0);
   const goalNow = plan.items.filter((it) => it.kind === 'goal').reduce((s, it) => s + (Number(amount(it)) || 0), 0);
-  const done = plan.items.filter((it) => check.done[it.id]).length;
-  return { amount, total, left: plan.income - total, goalDiff: goalNow - goalUsual, goalUsual, done, count: plan.items.length };
+  const moves = plan.items.filter((it) => it.kind !== 'bill'); // bills stay put, so they aren't ticked
+  const done = moves.filter((it) => check.done[it.id]).length;
+  const bills = plan.items.filter((it) => it.kind === 'bill').reduce((s, it) => s + (Number(amount(it)) || 0), 0);
+  return { amount, total, bills, left: plan.income - total, goalDiff: goalNow - goalUsual, goalUsual, done, count: moves.length };
 }
 
 export function rm(n) {
