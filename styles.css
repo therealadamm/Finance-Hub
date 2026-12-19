@@ -126,3 +126,5 @@ details .stack { margin-top: 8px; }
 .line .del { width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; background: rgba(224,122,107,0.14); color: var(--bad); font-size: 18px; line-height: 1; }
 .file { display: flex; align-items: center; cursor: pointer; }
 .gate .secondary { margin-top: 12px; }
+.stack label.file { flex-direction: row; font-size: 15px; color: var(--text); }
+.file input { display: none; }

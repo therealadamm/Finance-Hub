@@ -1,5 +1,5 @@
 // Caches the app's own files so it opens offline. Never touches your data.
-const CACHE = 'finance-v3';
+const CACHE = 'finance-v4';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'vault.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png',
   'logos/maybank.png', 'logos/cimb.png', 'logos/tng.png', 'logos/wahed.png', 'logos/asnb.png', 'logos/kwsp.png'];
@@ -11,7 +11,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
 // Network first so updates arrive; cache when offline.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((r) => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { // always check GitHub for a newer version
     const copy = r.clone();
     caches.open(CACHE).then((c) => c.put(e.request, copy));
     return r;
