@@ -75,7 +75,7 @@ function render() {
 function renderSetup() {
   root.className = '';
   root.innerHTML = `<main class="gate">
-    <h1>Finance App</h1>
+    <h1>FinanceHub</h1>
     <p class="muted">Your balances stay on this phone, locked with a passphrase. Nothing is sent anywhere. Use four or more random words you'll remember. If you forget it, the data can't be recovered.</p>
     <form data-form="create" class="stack">
       <label>Passphrase<input name="p1" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -98,7 +98,7 @@ function renderLock() {
   root.className = '';
   const bio = vault.bioOn();
   root.innerHTML = `<main class="gate">
-    <h1>Finance App</h1>
+    <h1>FinanceHub</h1>
     ${bio ? '<button class="primary" data-act="bio">Unlock with fingerprint</button>' : ''}
     <form data-form="unlock" class="stack ${bio ? 'secondary' : ''}">
       <label>Passphrase<input name="p" type="password" autocomplete="current-password" required autofocus></label>
@@ -129,7 +129,7 @@ function viewHome() {
     <button class="icon-btn" data-act="hide" aria-label="${S.hide ? 'Show balances' : 'Hide balances'}">${icon(S.hide ? 'eyeOff' : 'eye', 18)}</button>
     <button class="icon-btn" data-act="sheet" data-sheet="settings" aria-label="Settings">${icon('gear', 18)}</button>
     <button class="pill" data-act="sheet" data-sheet="update">${icon('plus', 16)}Update</button>`;
-  return `${header('Finance App', updatedText(), actions)}
+  return `${header('FinanceHub', updatedText(), actions)}
   <section class="hero">
     <p class="muted">Free to spend</p>
     <p class="big">${n(rm(s.free))}</p>
@@ -431,7 +431,7 @@ const ACT = {
     }
   },
   erase: () => {
-    if (!confirm('Erase all Finance App data on this phone? Only a backup file can bring it back.')) return;
+    if (!confirm('Erase all FinanceHub data on this phone? Only a backup file can bring it back.')) return;
     vault.erase(); location.reload();
   },
 };

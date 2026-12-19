@@ -43,7 +43,7 @@ export async function open(pass, text = raw()) {
 
 function parse(text) {
   const file = JSON.parse(text);
-  if (file.v !== 1 || !file.salt || !file.iv || !file.ct) throw new Error('Not a Finance App vault');
+  if (file.v !== 1 || !file.salt || !file.iv || !file.ct) throw new Error('Not a FinanceHub vault');
   return file;
 }
 
@@ -83,14 +83,14 @@ async function prfKey(credId) {
 export async function bioEnable(box) {
   if (isNative()) {
     const rawKey = b64(await crypto.subtle.exportKey('raw', box.key));
-    await bio().verifyIdentity({ reason: 'Turn on fingerprint unlock', title: 'Finance App' });
+    await bio().verifyIdentity({ reason: 'Turn on fingerprint unlock', title: 'FinanceHub' });
     await bio().setCredentials({ username: 'vault', password: rawKey, server: SERVER });
     localStorage.setItem(BIO, JSON.stringify({ native: true }));
     return;
   }
   const cred = await navigator.credentials.create({ publicKey: {
-    rp: { name: 'Finance App' },
-    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Finance App', displayName: 'Finance App' },
+    rp: { name: 'FinanceHub' },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'FinanceHub', displayName: 'FinanceHub' },
     challenge: crypto.getRandomValues(new Uint8Array(32)),
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
@@ -106,7 +106,7 @@ export async function bioEnable(box) {
 
 export async function bioOpen() {
   if (isNative()) {
-    await bio().verifyIdentity({ reason: 'Unlock Finance App', title: 'Finance App' });
+    await bio().verifyIdentity({ reason: 'Unlock FinanceHub', title: 'FinanceHub' });
     const { password } = await bio().getCredentials({ server: SERVER });
     const key = await crypto.subtle.importKey('raw', unb64(password), 'AES-GCM', true, ['encrypt', 'decrypt']);
     return decryptWith(key, parse(raw()));

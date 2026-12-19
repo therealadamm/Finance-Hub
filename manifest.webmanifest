@@ -1,6 +1,6 @@
 {
-  "name": "Finance App",
-  "short_name": "Finance",
+  "name": "FinanceHub",
+  "short_name": "FinanceHub",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

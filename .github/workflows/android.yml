@@ -67,5 +67,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v1.${{ github.run_number }}" FinanceApp.apk \
-            --title "Finance App 1.${{ github.run_number }}" \
+            --title "FinanceHub 1.${{ github.run_number }}" \
             --notes "Install FinanceApp.apk on your phone. It updates over the old version and keeps your data."

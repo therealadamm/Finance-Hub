@@ -1,4 +1,4 @@
-# Finance App
+# FinanceHub
 
 A private, bird's-eye view of my money, built as a phone app (installable web app). No bank connections and no transaction tracking. Every week I type in the balances my banking apps show, and the app answers two questions:
 

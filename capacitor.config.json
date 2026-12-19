@@ -1,6 +1,6 @@
 {
   "appId": "com.therealadamm.financeapp",
-  "appName": "Finance App",
+  "appName": "FinanceHub",
   "webDir": "www",
   "android": {
     "allowMixedContent": false,
