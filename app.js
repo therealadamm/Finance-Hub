@@ -1,0 +1,484 @@
+import * as core from './core.js';
+import * as vault from './vault.js';
+
+const { rm } = core;
+
+const BRANDS = {
+  maybank: { bg: 'linear-gradient(135deg,#FFD84D 0%,#F6B900 55%,#C98C00 100%)', fg: '#1A1405', ring: 'rgba(0,0,0,0.12)', logo: 'logos/maybank.png', shape: 'round' },
+  cimb: { bg: 'linear-gradient(135deg,#E8323A 0%,#A3162A 52%,#5E0B18 100%)', fg: '#fff', ring: 'rgba(255,255,255,0.16)', logo: 'logos/cimb.png', shape: 'mark', h: 18, hideName: true },
+  tng: { bg: 'linear-gradient(135deg,#1E9BD7 0%,#1B2F7A 52%,#5B2A86 100%)', fg: '#fff', ring: 'rgba(255,255,255,0.16)', logo: 'logos/tng.png', shape: 'square' },
+  wahed: { bg: 'linear-gradient(135deg,#55585E 0%,#2B2D31 55%,#17181B 100%)', fg: '#fff', ring: 'rgba(247,209,51,0.45)', logo: 'logos/wahed.png', shape: 'mark', h: 20, hideName: true },
+  asnb: { bg: 'linear-gradient(135deg,#3552E6 0%,#1A36C4 50%,#0D1F74 100%)', fg: '#fff', ring: 'rgba(25,200,245,0.45)', logo: 'logos/asnb.png', shape: 'mark', h: 20, hideName: true },
+  kwsp: { bg: 'linear-gradient(135deg,#3A3FA8 0%,#25297A 55%,#14164A 100%)', fg: '#fff', ring: 'rgba(201,162,77,0.6)', logo: 'logos/kwsp.png', shape: 'mark', h: 30, hideName: true },
+  other: { bg: 'linear-gradient(135deg,#4A5160 0%,#2C313B 55%,#171A20 100%)', fg: '#fff', ring: 'rgba(255,255,255,0.14)' },
+};
+
+const ROLES = {
+  guiltfree: { label: 'Guilt-free', color: '#E3B55B' },
+  buffer: { label: 'Buffer', color: '#9C7A45' },
+  goals: { label: 'Goals', color: '#7C6A4A' },
+  spending: { label: 'Daily spending', color: '#6E7787' },
+  setaside: { label: 'Set aside', color: '#848D9D' },
+  reserved: { label: 'Reserved to pay', color: '#566073' },
+  emergency: { label: 'Emergency fund', color: '#3A4250' },
+  invest: { label: 'Invested' },
+  locked: { label: 'Locked' },
+};
+const BAR_ORDER = ['emergency', 'reserved', 'goals', 'setaside', 'spending', 'buffer', 'guiltfree'];
+
+const ICON = {
+  home: 'M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-3H4z',
+  pay: 'M4 7h16v13H4zM4 11h16M8 3v4M16 3v4M9 15.5l2 2 4-4',
+  goals: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  afford: 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0z',
+  eye: 'M2.5 12S6.5 5.5 12 5.5 21.5 12 21.5 12 17.5 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeOff: 'M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-2.6 3.2M6.6 6.6C4.4 8.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+};
+const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (s) => parseFloat(String(s).replace(/[^0-9.]/g, '')) || 0;
+const n = (v) => `<span class="num">${esc(v)}</span>`;
+const today = () => new Date().toISOString().slice(0, 10);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const monthLabel = (ym) => new Date(ym + '-01T00:00').toLocaleString('en-MY', { month: 'long', year: 'numeric' });
+
+const EMPTY = {
+  accounts: [{ id: 'main', name: 'Main account', brand: 'other' }],
+  lines: [],
+  goals: [],
+  payday: { income: 0, items: [] },
+  check: { month: today().slice(0, 7), done: {}, amounts: {} },
+  lastUpdate: null,
+};
+
+const S = { box: null, data: null, tab: 'home', open: -1, sheet: null, price: '', hide: localStorage.getItem('fh.hide') === '1', msg: '' };
+const root = document.getElementById('app');
+
+const save = () => vault.save(S.box, S.data);
+
+// ---------- screens ----------
+
+function render() {
+  if (!S.box) return vault.exists() ? renderLock() : renderSetup();
+  const view = { home: viewHome, pay: viewPay, goals: viewGoals, afford: viewAfford }[S.tab]();
+  root.className = S.hide ? 'hide' : '';
+  root.innerHTML = `<main class="scroll">${view}</main>${tabBar()}${S.sheet ? sheetHtml() : ''}`;
+  if (S.tab === 'home') layoutStack();
+}
+
+function renderSetup() {
+  root.className = '';
+  root.innerHTML = `<main class="gate">
+    <h1>Finance App</h1>
+    <p class="muted">Your balances stay on this phone, locked with a passphrase. Nothing is sent anywhere. Use four or more random words you'll remember. If you forget it, the data can't be recovered.</p>
+    <form data-form="create" class="stack">
+      <label>Passphrase<input name="p1" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label>Type it again<input name="p2" type="password" autocomplete="new-password" required></label>
+      <label>Starter file (optional)<input name="starter" type="file" accept=".json,application/json"></label>
+      <p class="error" role="alert">${esc(S.msg)}</p>
+      <button class="primary" type="submit">Create</button>
+    </form>
+    <details class="restore"><summary>Restore from a backup</summary>
+      <form data-form="restore" class="stack">
+        <label>Backup file<input name="file" type="file" accept=".json,application/json" required></label>
+        <label>Passphrase used for that backup<input name="p" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">Restore</button>
+      </form>
+    </details>
+  </main>`;
+}
+
+function renderLock() {
+  root.className = '';
+  root.innerHTML = `<main class="gate">
+    <h1>Finance App</h1>
+    <form data-form="unlock" class="stack">
+      <label>Passphrase<input name="p" type="password" autocomplete="current-password" required autofocus></label>
+      <p class="error" role="alert">${esc(S.msg)}</p>
+      <button class="primary" type="submit">Unlock</button>
+    </form>
+  </main>`;
+}
+
+function header(title, sub, actions = '') {
+  return `<header class="top"><div><h1>${esc(title)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div><div class="row">${actions}</div></header>`;
+}
+
+function updatedText() {
+  const d = S.data.lastUpdate;
+  if (!d) return '<span class="warn">No balances yet. Tap Update</span>';
+  const days = Math.floor((Date.now() - new Date(d + 'T00:00')) / 864e5);
+  const label = new Date(d + 'T00:00').toLocaleString('en-MY', { day: 'numeric', month: 'short' });
+  return days >= 7 ? `<span class="warn">Updated ${label}. Time for this week's update</span>` : `Updated ${label}`;
+}
+
+function viewHome() {
+  const s = core.summary(S.data);
+  const goalsTotal = Object.entries(s.t).filter(([r]) => r.startsWith('goal:')).reduce((a, [, v]) => a + v, 0);
+  const bar = BAR_ORDER.map((r) => [r, r === 'goals' ? goalsTotal : s.t[r] || 0]).filter(([, v]) => v > 0);
+  const actions = `
+    <button class="icon-btn" data-act="hide" aria-label="${S.hide ? 'Show balances' : 'Hide balances'}">${icon(S.hide ? 'eyeOff' : 'eye', 18)}</button>
+    <button class="icon-btn" data-act="sheet" data-sheet="settings" aria-label="Settings">${icon('gear', 18)}</button>
+    <button class="pill" data-act="sheet" data-sheet="update">${icon('plus', 16)}Update</button>`;
+  return `${header('Finance App', updatedText(), actions)}
+  <section class="hero">
+    <p class="muted">Free to spend</p>
+    <p class="big">${n(rm(s.free))}</p>
+    <p class="muted small">Guilt-free ${n(rm(s.guiltfree).slice(3))} + buffer ${n(rm(s.buffer).slice(3))}</p>
+  </section>
+  <section>
+    <div class="label-row"><h2>Accounts</h2><span class="hint">Tap a card</span></div>
+    <div class="stack-cards">${S.data.accounts.map(card).join('')}</div>
+  </section>
+  <section class="panel">
+    <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash))}</div>
+    <div class="bar">${bar.map(([r, v]) => `<i style="flex:${v};background:${ROLES[r].color}"></i>`).join('')}</div>
+    ${bar.slice().reverse().map(([r, v]) => `<div class="legend"><b style="background:${ROLES[r].color}"></b><span>${ROLES[r].label}</span>${n(rm(v).slice(3))}</div>`).join('')}
+  </section>
+  <section class="panel">
+    <div class="label-row"><h2>Net worth</h2><span class="big2">${n(rm(s.netWorth))}</span></div>
+    <div class="tiles">
+      <div><span>Cash</span>${n(rm(s.cash).slice(3))}</div>
+      <div><span>Invested</span>${n(rm(s.invested).slice(3))}</div>
+      <div><span>Locked</span>${n(rm(s.locked).slice(3))}</div>
+    </div>
+  </section>`;
+}
+
+function card(acc, i) {
+  const b = BRANDS[acc.brand] || BRANDS.other;
+  const lines = S.data.lines.filter((l) => l.account === acc.id);
+  const total = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const t = core.roleTotals(lines);
+  const parts = Object.entries(t).filter(([, v]) => v > 0).sort((a, b2) => b2[1] - a[1])
+    .map(([r, v]) => `${r.startsWith('goal:') ? goalName(r.slice(5)) : ROLES[r]?.label || r} ${rm(v).slice(3)}`);
+  const detail = parts.length > 3 ? parts.slice(0, 3).join(' · ') + ` · ${parts.length - 3} more` : parts.join(' · ');
+  const logo = b.logo
+    ? b.shape === 'mark'
+      ? `<img class="mark" src="${b.logo}" alt="" style="height:${b.h}px">`
+      : `<img class="badge ${b.shape}" src="${b.logo}" alt="">`
+    : '';
+  return `<button class="card" data-act="card" data-i="${i}" aria-label="${esc(acc.name)}" aria-expanded="${S.open === i}" style="background:${b.bg};color:${b.fg}">
+    <span class="sheen"></span><span class="ring" style="border-color:${b.ring}"></span>
+    <span class="card-top">${logo}<span class="name">${b.hideName ? '' : esc(acc.name)}</span>${n(rm(total).slice(3))}</span>
+    <span class="card-body"><span class="small">${lines.length} balance${lines.length === 1 ? '' : 's'}</span><span class="card-big">${n(rm(total))}</span><span class="small">${esc(detail)}</span></span>
+  </button>`;
+}
+
+function layoutStack() {
+  const wrap = root.querySelector('.stack-cards');
+  if (!wrap) return;
+  const cards = [...wrap.children];
+  const step = 60, extra = 148, h = 204;
+  cards.forEach((c, i) => { c.style.top = i * step + (S.open >= 0 && i > S.open ? extra : 0) + 'px'; });
+  wrap.style.height = Math.max(0, cards.length - 1) * step + h + (S.open >= 0 && S.open < cards.length - 1 ? extra : 0) + 'px';
+}
+
+const goalName = (id) => S.data.goals.find((g) => g.id === id)?.name || 'Goal';
+
+function viewPay() {
+  const { payday: plan, check } = S.data;
+  const p = core.payday(plan, check);
+  let note = 'Same split as your usual plan.';
+  if (Math.round(p.goalDiff) !== 0 && p.goalUsual > 0) {
+    const days = Math.round((Math.abs(p.goalDiff) / p.goalUsual) * 30);
+    note = p.goalDiff < 0
+      ? `Goals get ${rm(-p.goalDiff)} less than usual this month. They move back about ${days} days.`
+      : `Goals get ${rm(p.goalDiff)} more than usual. They move forward about ${days} days.`;
+  }
+  const allDone = p.count > 0 && p.done === p.count;
+  const rows = plan.items.map((it) => {
+    const done = !!check.done[it.id];
+    const val = p.amount(it);
+    const changed = num(val) !== it.amount;
+    return `<div class="pay-row">
+      <button class="tick ${done ? 'on' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Moved: ${esc(it.name)}"><span>${icon('check', 14)}</span></button>
+      <div class="grow"><span class="${done ? 'muted' : ''}">${esc(it.name)}</span><span class="hint">${esc(it.dest || '')}</span></div>
+      <input class="amt num ${changed ? 'changed' : ''}" inputmode="decimal" data-pay="${it.id}" value="${esc(val)}" aria-label="${esc(it.name)} amount">
+    </div>`;
+  }).join('');
+  return `${header('Payday', `${monthLabel(check.month)} · take-home ${n(rm(plan.income))}`, `<button class="pill" data-act="sheet" data-sheet="plan">Edit plan</button>`)}
+  <section class="panel">
+    <div class="label-row"><span class="muted">Left to assign</span><span class="hint">${p.done} of ${p.count} moved</span></div>
+    <p class="big ${p.left < 0 ? 'bad' : p.left > 0 ? 'gold' : ''}">${n(p.left < 0 ? 'Over by ' + rm(-p.left) : rm(p.left))}</p>
+    <div class="progress"><i style="width:${p.count ? (p.done / p.count) * 100 : 0}%"></i></div>
+    <p class="muted small">${note}</p>
+  </section>
+  ${allDone ? `<div class="done-banner">Everything moved for ${monthLabel(check.month)}. Now tap Update on Overview so your pots match. <button class="link" data-act="newmonth">Start next month</button></div>` : ''}
+  <section>${rows || '<p class="muted">No payday plan yet. Tap Edit plan.</p>'}</section>
+  <button class="link" data-act="payreset">Reset to my usual plan</button>`;
+}
+
+function viewGoals() {
+  const s = core.summary(S.data);
+  const pace = core.goalPace(S.data);
+  const now = new Date();
+  let latest = 0;
+  const items = S.data.goals.map((g) => {
+    const saved = core.goalSaved(g, s.t);
+    const m = core.monthsToFill(g, saved);
+    if (m) latest = Math.max(latest, m);
+    const pct = Math.min(100, g.target ? (saved / g.target) * 100 : 0);
+    const note = m === 0 ? 'Done' : m === null ? 'No monthly amount set' : `${rm(g.monthly)} a month, full around ${core.addMonths(now, m)}`;
+    return `<button class="goal" data-act="sheet" data-sheet="goal" data-id="${g.id}">
+      <span class="label-row"><span class="gname">${esc(g.name)}</span><span class="muted">${n(rm(saved).slice(3))} / ${n(rm(g.target).slice(3))}</span></span>
+      <span class="progress"><i style="width:${pct}%;background:${m === 0 ? '#6FBF8E' : '#E3B55B'}"></i></span>
+      <span class="hint">${note}</span>
+    </button>`;
+  }).join('');
+  const paceCard = pace > 0
+    ? `<section class="panel"><p class="strong">Goals get ${n(rm(pace))} a month</p><p class="muted small">At this pace every goal is full by around ${core.addMonths(now, latest)}.</p></section>`
+    : '';
+  return `${header('Goals', '', `<button class="pill" data-act="sheet" data-sheet="goal">${icon('plus', 16)}Add goal</button>`)}${paceCard}<section class="goals">${items || '<p class="muted">No goals yet.</p>'}</section>`;
+}
+
+function affordCtx() {
+  const s = core.summary(S.data);
+  const refill = S.data.payday.items.filter((i) => i.kind === 'guiltfree').reduce((a, i) => a + i.amount, 0);
+  return { guiltfree: s.guiltfree, buffer: s.buffer, refill, pace: core.goalPace(S.data) };
+}
+
+function verdictHtml() {
+  const v = core.verdict(num(S.price), affordCtx());
+  return `<div class="label-row start"><b class="dot ${v.tone}"></b><span class="vtitle">${esc(v.title)}</span></div><p class="muted">${esc(v.body)}</p>`;
+}
+
+function viewAfford() {
+  const presets = [['Trip', 600], ['Shoes', 250], ['Laptop', 3500]];
+  return `${header('Can I afford this?')}
+  <label class="field">Price in RM<input class="price num" inputmode="decimal" data-input="price" value="${esc(S.price)}" placeholder="0"></label>
+  <div class="chips">${presets.map(([l, v]) => `<button class="chip" data-act="preset" data-v="${v}">${l} ${v.toLocaleString('en-MY')}</button>`).join('')}</div>
+  <section class="panel verdict">${verdictHtml()}</section>
+  <p class="hint">Emergency fund, reserved money, goals, investments and KWSP are never counted here.</p>`;
+}
+
+function tabBar() {
+  const tabs = [['home', 'Overview'], ['pay', 'Payday'], ['goals', 'Goals'], ['afford', 'Afford']];
+  return `<nav class="tabbar">${tabs.map(([id, label]) =>
+    `<button data-act="tab" data-tab="${id}" class="${S.tab === id ? 'on' : ''}" aria-current="${S.tab === id ? 'page' : 'false'}">${icon(id, 22)}<span>${label}</span></button>`).join('')}</nav>`;
+}
+
+// ---------- sheets ----------
+
+const roleOptions = (sel) => [...Object.keys(ROLES).filter((r) => r !== 'goals'), ...S.data.goals.filter((g) => !g.role).map((g) => 'goal:' + g.id)]
+  .map((r) => `<option value="${r}" ${r === sel ? 'selected' : ''}>${esc(r.startsWith('goal:') ? 'Goal: ' + goalName(r.slice(5)) : ROLES[r].label)}</option>`).join('');
+
+function sheetHtml() {
+  const [kind, id] = S.sheet;
+  const body = {
+    update: sheetUpdate, settings: sheetSettings, goal: () => sheetGoal(id), plan: sheetPlan,
+  }[kind]();
+  return `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
+}
+
+function sheetBar(title, saveLabel = 'Save', form = '') {
+  return `<div class="grabber"></div><div class="sheet-bar"><button type="button" class="link muted" data-act="close">Cancel</button><h2>${title}</h2>${saveLabel ? `<button class="link strong" type="submit" form="${form}">${saveLabel}</button>` : '<span></span>'}</div>`;
+}
+
+function sheetUpdate() {
+  const groups = S.data.accounts.map((a) => {
+    const rows = S.data.lines.filter((l) => l.account === a.id).map((l) =>
+      `<label class="line">${esc(l.name)}<input class="num" inputmode="decimal" name="${l.id}" value="${esc(l.amount)}"></label>`).join('');
+    return rows ? `<h3>${esc(a.name)}</h3>${rows}` : '';
+  }).join('');
+  return `${sheetBar('Update balances', 'Save', 'f-update')}
+  <form id="f-update" data-form="update" class="sheet-scroll">
+    <p class="hint">Type what each app shows right now.</p>${groups}
+    <details><summary class="gold">Add an account or tabung</summary>
+      <div class="stack">
+        <label>Name<input name="_name" placeholder="Tabung Raya"></label>
+        <label>Where<select name="_acc">${S.data.accounts.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}<option value="_new">New account…</option></select></label>
+        <label>New account brand<select name="_brand">${Object.keys(BRANDS).map((b) => `<option>${b}</option>`).join('')}</select></label>
+        <label>Its job<select name="_role">${roleOptions('guiltfree')}</select></label>
+        <label>Balance<input class="num" inputmode="decimal" name="_amt"></label>
+      </div>
+    </details>
+  </form>`;
+}
+
+function sheetGoal(id) {
+  const g = S.data.goals.find((x) => x.id === id) || { name: '', target: '', monthly: '' };
+  return `${sheetBar(id ? 'Edit goal' : 'New goal', id ? 'Save' : 'Add', 'f-goal')}
+  <form id="f-goal" data-form="goal" data-id="${id || ''}" class="stack pad">
+    <label>Name<input name="name" value="${esc(g.name)}" required></label>
+    <div class="two"><label>Target RM<input class="num" name="target" inputmode="decimal" value="${esc(g.target)}" required></label>
+    <label>Per month RM<input class="num" name="monthly" inputmode="decimal" value="${esc(g.monthly ?? '')}"></label></div>
+    ${id ? '' : '<p class="hint">Adds a matching tabung under your first account and a line in your payday plan.</p>'}
+    ${id ? `<button type="button" class="link bad" data-act="delgoal" data-id="${id}">Delete goal</button>` : ''}
+  </form>`;
+}
+
+function sheetPlan() {
+  const p = S.data.payday;
+  return `${sheetBar('Usual payday plan', 'Save', 'f-plan')}
+  <form id="f-plan" data-form="plan" class="sheet-scroll">
+    <label class="line">Take-home pay<input class="num" inputmode="decimal" name="_income" value="${esc(p.income)}"></label>
+    <h3>Every month</h3>
+    ${p.items.map((it) => `<label class="line">${esc(it.name)}<input class="num" inputmode="decimal" name="${it.id}" value="${esc(it.amount)}"></label>`).join('')}
+    <p class="hint">Set an amount to 0 to remove it.</p>
+    <details><summary class="gold">Add a line</summary><div class="stack">
+      <label>Name<input name="_name"></label><label>Goes to<input name="_dest"></label>
+      <label>Amount<input class="num" inputmode="decimal" name="_amt"></label>
+      <label>Type<select name="_kind"><option value="">Other</option><option value="guiltfree">Guilt-free</option><option value="goal">Goal</option></select></label>
+    </div></details>
+  </form>`;
+}
+
+function sheetSettings() {
+  return `${sheetBar('Settings', '')}
+  <div class="stack pad">
+    <button class="row-btn" data-act="lock">Lock now</button>
+    <button class="row-btn" data-act="backup">Save an encrypted backup</button>
+    <p class="hint">The backup opens only with your passphrase. Keep a copy in Google Drive in case this phone is lost or reset.</p>
+    <details><summary class="row-btn">Change passphrase</summary>
+      <form data-form="repass" class="stack"><label>New passphrase<input name="p1" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label>Type it again<input name="p2" type="password" autocomplete="new-password" required></label>
+      <p class="error" role="alert">${esc(S.msg)}</p><button class="primary">Change</button></form></details>
+    <button class="row-btn bad" data-act="erase">Erase everything on this phone</button>
+  </div>`;
+}
+
+// ---------- actions ----------
+
+const ACT = {
+  tab: (el) => { S.tab = el.dataset.tab; S.open = -1; render(); root.querySelector('main').scrollTop = 0; },
+  card: (el) => { const i = +el.dataset.i; S.open = S.open === i ? -1 : i; root.querySelectorAll('.card').forEach((c, j) => c.setAttribute('aria-expanded', j === S.open)); layoutStack(); },
+  hide: () => { S.hide = !S.hide; localStorage.setItem('fh.hide', S.hide ? '1' : '0'); render(); },
+  sheet: (el) => { S.msg = ''; S.sheet = [el.dataset.sheet, el.dataset.id]; render(); },
+  close: () => { S.sheet = null; render(); },
+  preset: (el) => { S.price = el.dataset.v; render(); },
+  tick: async (el) => { const d = S.data.check.done; d[el.dataset.id] = !d[el.dataset.id]; await save(); render(); },
+  payreset: async () => { S.data.check.amounts = {}; await save(); render(); },
+  newmonth: async () => {
+    const [y, m] = S.data.check.month.split('-').map(Number);
+    S.data.check = { month: new Date(y, m, 1).toISOString().slice(0, 7), done: {}, amounts: {} };
+    await save(); render();
+  },
+  delgoal: async (el) => {
+    if (!confirm('Delete this goal? Its tabung and payday line stay, so you can move that money yourself.')) return;
+    S.data.goals = S.data.goals.filter((g) => g.id !== el.dataset.id);
+    await save(); S.sheet = null; render();
+  },
+  lock: () => location.reload(),
+  backup: () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([vault.raw()], { type: 'application/json' }));
+    a.download = `finance-backup-${today()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+  erase: () => {
+    if (!confirm('Erase all Finance App data on this phone? Only a backup file can bring it back.')) return;
+    vault.erase(); location.reload();
+  },
+};
+
+const FORM = {
+  async create(f) {
+    if (f.p1.value !== f.p2.value) return fail('The two passphrases are different.');
+    let data = structuredClone(EMPTY);
+    if (f.starter.files[0]) {
+      try { data = { ...data, ...JSON.parse(await f.starter.files[0].text()) }; } catch { return fail('That starter file could not be read.'); }
+      if (!Array.isArray(data.lines) || !Array.isArray(data.accounts)) return fail('That starter file is missing accounts or lines.');
+    }
+    S.box = await vault.create(f.p1.value, data);
+    S.data = data; S.msg = ''; render();
+  },
+  async unlock(f) {
+    try { Object.assign(S, await vault.open(f.p.value)); } catch { return fail('Wrong passphrase.'); }
+    S.msg = ''; render();
+  },
+  async restore(f) {
+    try {
+      const text = await f.file.files[0].text();
+      const { box, data } = await vault.open(f.p.value, text);
+      S.box = box; S.data = data; await save();
+    } catch { return fail('Could not open that backup with this passphrase.'); }
+    S.msg = ''; render();
+  },
+  async repass(f) {
+    if (f.p1.value !== f.p2.value) return fail('The two passphrases are different.');
+    S.box = await vault.create(f.p1.value, S.data);
+    S.sheet = null; S.msg = ''; render();
+  },
+  async update(f) {
+    for (const l of S.data.lines) if (f[l.id]) l.amount = num(f[l.id].value);
+    const name = f._name.value.trim();
+    if (name) {
+      let account = f._acc.value;
+      if (account === '_new') {
+        account = uid();
+        S.data.accounts.push({ id: account, name, brand: f._brand.value });
+      }
+      S.data.lines.push({ id: uid(), account, name, amount: num(f._amt.value), rest: f._role.value });
+    }
+    S.data.lastUpdate = today();
+    await save(); S.sheet = null; render();
+  },
+  async goal(f) {
+    const id = f.dataset.id;
+    const vals = { name: f.name.value.trim(), target: num(f.target.value), monthly: num(f.monthly.value) };
+    if (id) Object.assign(S.data.goals.find((g) => g.id === id), vals);
+    else {
+      const gid = uid();
+      S.data.goals.push({ id: gid, ...vals });
+      S.data.lines.push({ id: uid(), account: S.data.accounts[0].id, name: 'Tabung ' + vals.name, amount: 0, rest: 'goal:' + gid });
+      if (vals.monthly) S.data.payday.items.push({ id: uid(), name: vals.name, dest: 'Tabung ' + vals.name, amount: vals.monthly, kind: 'goal' });
+    }
+    await save(); S.sheet = null; render();
+  },
+  async plan(f) {
+    const p = S.data.payday;
+    p.income = num(f._income.value);
+    for (const it of p.items) it.amount = num(f[it.id].value);
+    p.items = p.items.filter((it) => it.amount > 0);
+    if (f._name.value.trim()) p.items.push({ id: uid(), name: f._name.value.trim(), dest: f._dest.value.trim(), amount: num(f._amt.value), kind: f._kind.value || undefined });
+    await save(); S.sheet = null; render();
+  },
+};
+
+function fail(msg) { S.msg = msg; render(); }
+
+root.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (el && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el); }
+});
+
+root.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = f.querySelector('[type=submit], button.primary') || document.querySelector(`[form="${f.id}"]`);
+  if (btn) btn.disabled = true;
+  try { await FORM[f.dataset.form](f); } finally { if (btn?.isConnected) btn.disabled = false; }
+});
+
+root.addEventListener('input', (e) => {
+  if (e.target.dataset.input === 'price') {
+    S.price = e.target.value;
+    root.querySelector('.verdict').innerHTML = verdictHtml();
+  }
+});
+
+root.addEventListener('change', async (e) => {
+  const id = e.target.dataset.pay;
+  if (!id) return;
+  S.data.check.amounts[id] = e.target.value;
+  await save(); render();
+});
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.sheet) ACT.close(); });
+
+// Lock again if the app sat in the background for over a minute.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (S.box && Date.now() - hiddenAt > 60000) location.reload();
+});
+
+navigator.storage?.persist?.();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+render();

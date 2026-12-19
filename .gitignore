@@ -1,0 +1,4 @@
+# Never commit money data
+finance-backup-*.json
+finance-starter*.json
+*.local.json
