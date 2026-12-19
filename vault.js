@@ -2,6 +2,7 @@
 // The key comes from your passphrase (PBKDF2-SHA256, 600k rounds) and is never saved anywhere.
 
 const STORE = 'fh.vault';
+const BIO = 'fh.bio';
 const ROUNDS = 600000;
 const te = new TextEncoder();
 const td = new TextDecoder();
@@ -10,13 +11,13 @@ const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 export const exists = () => localStorage.getItem(STORE) !== null;
 export const raw = () => localStorage.getItem(STORE);
-export const erase = () => localStorage.removeItem(STORE);
+export const erase = () => { localStorage.removeItem(STORE); localStorage.removeItem(BIO); };
 
 async function derive(pass, salt) {
   const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations: ROUNDS, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
+    base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'],
   );
 }
 
@@ -36,10 +37,61 @@ export async function save(box, data) {
 
 // Throws on a wrong passphrase or a damaged file (AES-GCM checks integrity).
 export async function open(pass, text = raw()) {
+  const file = parse(text);
+  return decryptWith(await derive(pass, unb64(file.salt)), file);
+}
+
+function parse(text) {
   const file = JSON.parse(text);
   if (file.v !== 1 || !file.salt || !file.iv || !file.ct) throw new Error('Not a Finance App vault');
+  return file;
+}
+
+async function decryptWith(key, file) {
   const salt = unb64(file.salt);
-  const key = await derive(pass, salt);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv) }, key, unb64(file.ct));
   return { box: { key, salt }, data: JSON.parse(td.decode(plain)) };
+}
+
+// Fingerprint unlock: a passkey's PRF output (only released after a fingerprint)
+// encrypts a copy of the vault key. The passphrase still works as a fallback.
+const PRF_SALT = te.encode('finance-app-unlock-v1');
+export const bioOn = () => localStorage.getItem(BIO) !== null;
+export const bioOff = () => localStorage.removeItem(BIO);
+
+async function prfKey(credId) {
+  const res = await navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    allowCredentials: [{ type: 'public-key', id: credId }],
+    userVerification: 'required',
+    extensions: { prf: { eval: { first: PRF_SALT } } },
+  } });
+  const secret = res.getClientExtensionResults().prf?.results?.first;
+  if (!secret) throw new Error('no-prf');
+  return crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+export async function bioEnable(box) {
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: 'Finance App' },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Finance App', displayName: 'Finance App' },
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
+    extensions: { prf: {} },
+  } });
+  if (!cred.getClientExtensionResults().prf?.enabled) throw new Error('no-prf');
+  const id = new Uint8Array(cred.rawId);
+  const wrap = await prfKey(id);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, wrap, await crypto.subtle.exportKey('raw', box.key));
+  localStorage.setItem(BIO, JSON.stringify({ id: b64(id), iv: b64(iv), ct: b64(ct) }));
+}
+
+export async function bioOpen() {
+  const bio = JSON.parse(localStorage.getItem(BIO));
+  const wrap = await prfKey(unb64(bio.id));
+  const rawKey = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(bio.iv) }, wrap, unb64(bio.ct));
+  const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', true, ['encrypt', 'decrypt']);
+  return decryptWith(key, parse(raw()));
 }

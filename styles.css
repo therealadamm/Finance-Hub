@@ -52,8 +52,8 @@ p { margin: 0; }
 
 .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; }
 .bar i { min-width: 4px; }
-.legend { display: flex; align-items: center; gap: 12px; height: 44px; border-top: 1px solid rgba(255,255,255,0.06); }
-.legend b { width: 10px; height: 10px; border-radius: 3px; } .legend span { flex: 1; }
+.legend { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.06); }
+.legend b { width: 10px; height: 10px; border-radius: 3px; flex: none; } .legend > .grow { flex: 1; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tiles div { background: var(--raised); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
 .tiles span { font-size: 12px; color: var(--text2); }
@@ -125,3 +125,4 @@ details .stack { margin-top: 8px; }
 .pay-row.bill { padding-left: 56px; min-height: 52px; }
 .line .del { width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%; background: rgba(224,122,107,0.14); color: var(--bad); font-size: 18px; line-height: 1; }
 .file { display: flex; align-items: center; cursor: pointer; }
+.gate .secondary { margin-top: 12px; }

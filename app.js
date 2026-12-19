@@ -18,13 +18,14 @@ const ROLES = {
   buffer: { label: 'Buffer', color: '#9C7A45' },
   goals: { label: 'Goals', color: '#7C6A4A' },
   spending: { label: 'Daily spending', color: '#6E7787' },
-  setaside: { label: 'Set aside', color: '#848D9D' },
+  setaside: { label: 'Earmarked', color: '#848D9D' },
+  idle: { label: 'No job yet', color: '#B07B6E' },
   reserved: { label: 'Reserved to pay', color: '#566073' },
   emergency: { label: 'Emergency fund', color: '#3A4250' },
   invest: { label: 'Invested' },
   locked: { label: 'Locked' },
 };
-const BAR_ORDER = ['emergency', 'reserved', 'goals', 'setaside', 'spending', 'buffer', 'guiltfree'];
+const BAR_ORDER = ['emergency', 'reserved', 'goals', 'setaside', 'idle', 'spending', 'buffer', 'guiltfree'];
 
 const ICON = {
   home: 'M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-3H4z',
@@ -94,9 +95,11 @@ function renderSetup() {
 
 function renderLock() {
   root.className = '';
+  const bio = vault.bioOn();
   root.innerHTML = `<main class="gate">
     <h1>Finance App</h1>
-    <form data-form="unlock" class="stack">
+    ${bio ? '<button class="primary" data-act="bio">Unlock with fingerprint</button>' : ''}
+    <form data-form="unlock" class="stack ${bio ? 'secondary' : ''}">
       <label>Passphrase<input name="p" type="password" autocomplete="current-password" required autofocus></label>
       <p class="error" role="alert">${esc(S.msg)}</p>
       <button class="primary" type="submit">Unlock</button>
@@ -137,7 +140,7 @@ function viewHome() {
   <section class="panel">
     <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash))}</div>
     <div class="bar">${bar.map(([r, v]) => `<i style="flex:${v};background:${ROLES[r].color}"></i>`).join('')}</div>
-    ${bar.slice().reverse().map(([r, v]) => `<div class="legend"><b style="background:${ROLES[r].color}"></b><span>${ROLES[r].label}</span>${n(rm(v).slice(3))}</div>`).join('')}
+    ${bar.slice().reverse().map(([r, v]) => `<div class="legend"><b style="background:${ROLES[r].color}"></b><span class="grow"><span>${ROLES[r].label}</span>${['setaside', 'idle', 'reserved'].includes(r) ? `<span class="hint">${esc(namesFor(r))}</span>` : ''}</span>${n(rm(v).slice(3))}</div>`).join('')}
   </section>
   <section class="panel">
     <div class="label-row"><h2>Net worth</h2><span class="big2">${n(rm(s.netWorth))}</span></div>
@@ -178,6 +181,7 @@ function layoutStack() {
   wrap.style.height = Math.max(0, cards.length - 1) * step + h + (S.open >= 0 && S.open < cards.length - 1 ? extra : 0) + 'px';
 }
 
+const namesFor = (role) => S.data.lines.filter((l) => l.rest === role && l.amount > 0).map((l) => l.name.replace(/^Tabung /, '')).join(', ');
 const goalName = (id) => S.data.goals.find((g) => g.id === id)?.name || 'Goal';
 
 function viewPay() {
@@ -291,6 +295,12 @@ function sheetUpdate() {
   return `${sheetBar('Update balances', 'Save', 'f-update')}
   <form id="f-update" data-form="update" class="sheet-scroll">
     <p class="hint">Type what each app shows right now.</p>${groups}
+    <details><summary class="gold">Change what a balance is for</summary>
+      <div class="stack">
+        <label>Balance<select name="_jobline"><option value="">Choose…</option>${S.data.lines.map((l) => `<option value="${l.id}">${esc(l.name)} (now: ${esc(l.rest.startsWith('goal:') ? goalName(l.rest.slice(5)) : ROLES[l.rest]?.label || l.rest)})</option>`).join('')}</select></label>
+        <label>New job<select name="_job">${roleOptions('setaside')}</select></label>
+      </div>
+    </details>
     <details><summary class="gold">Add an account or tabung</summary>
       <div class="stack">
         <label>Name<input name="_name" placeholder="Tabung Raya"></label>
@@ -335,6 +345,7 @@ function sheetSettings() {
   return `${sheetBar('Settings', '')}
   <div class="stack pad">
     <button class="row-btn" data-act="lock">Lock now</button>
+    <button class="row-btn" data-act="biotoggle">${vault.bioOn() ? 'Turn off fingerprint unlock' : 'Turn on fingerprint unlock'}</button>
     <button class="row-btn" data-act="backup">Save an encrypted backup</button>
     <label class="row-btn file">Load a file from Claude<input type="file" accept=".json,application/json" data-input="import" hidden></label>
     <p class="hint">For plan or goal changes Claude prepares for you. It only replaces the parts that are in the file.</p>
@@ -382,6 +393,15 @@ const ACT = {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
+  bio: async () => {
+    try { Object.assign(S, await vault.bioOpen()); S.msg = ''; render(); } catch { fail('Fingerprint did not work. Use your passphrase.'); }
+  },
+  biotoggle: async () => {
+    if (vault.bioOn()) { vault.bioOff(); return render(); }
+    try { await vault.bioEnable(S.box); render(); } catch (e) {
+      alert(e.message === 'no-prf' ? "This phone's browser can't do fingerprint unlock for this app yet." : 'Fingerprint unlock was not turned on.');
+    }
+  },
   erase: () => {
     if (!confirm('Erase all Finance App data on this phone? Only a backup file can bring it back.')) return;
     vault.erase(); location.reload();
@@ -414,10 +434,13 @@ const FORM = {
   async repass(f) {
     if (f.p1.value !== f.p2.value) return fail('The two passphrases are different.');
     S.box = await vault.create(f.p1.value, S.data);
+    vault.bioOff(); // the old fingerprint copy holds the old key
     S.sheet = null; S.msg = ''; render();
   },
   async update(f) {
     for (const l of S.data.lines) if (f[l.id]) l.amount = num(f[l.id].value);
+    const jl = S.data.lines.find((l) => l.id === f._jobline.value);
+    if (jl) { jl.rest = f._job.value; jl.split = []; }
     const name = f._name.value.trim();
     if (name) {
       let account = f._acc.value;
