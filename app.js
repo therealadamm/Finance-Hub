@@ -155,9 +155,9 @@ function viewHome() {
   </section>`;
 }
 
-// Accounts added as "other" still get their bank's look when the name matches one (e.g. "Ryt Bank").
-const brandOf = (acc) => BRANDS[acc.brand !== 'other' && acc.brand]
-  || BRANDS[Object.keys(BRANDS).find((k) => k !== 'other' && acc.name.toLowerCase().replace(/[^a-z]/g, '').includes(k))] || BRANDS.other;
+// A bank's name wins over the brand picked when adding it (e.g. "Ryt Bank" saved with the wrong brand).
+const brandOf = (acc) => BRANDS[Object.keys(BRANDS).find((k) => k !== 'other' && acc.name.toLowerCase().replace(/[^a-z]/g, '').includes(k))]
+  || BRANDS[acc.brand] || BRANDS.other;
 
 function card(acc, i) {
   const b = brandOf(acc);
@@ -329,7 +329,7 @@ function sheetUpdate() {
       <div class="stack">
         <label>Name<input name="_name" placeholder="Tabung Raya"></label>
         <label>Where<select name="_acc">${S.data.accounts.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}<option value="_new">New account…</option></select></label>
-        <label>New account brand<select name="_brand">${Object.keys(BRANDS).map((b) => `<option>${b}</option>`).join('')}</select></label>
+        <label>New account brand<select name="_brand">${Object.keys(BRANDS).map((b) => `<option ${b === 'other' ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
         <label>Its job<select name="_role">${roleOptions('guiltfree')}</select></label>
         <label>Balance<input class="num" inputmode="decimal" name="_amt"></label>
       </div>
