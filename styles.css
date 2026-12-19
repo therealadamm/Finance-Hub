@@ -162,3 +162,8 @@ details .stack { margin-top: 8px; }
 .reorder-row { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 10px 0 18px; border-radius: 14px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,0.4); }
 .reorder-row button { width: 44px; height: 40px; border-radius: 10px; border: 0; background: rgba(0,0,0,0.22); color: inherit; font-size: 18px; }
 .reorder-row button:disabled { opacity: 0.3; }
+
+.plan-group:not(:has(.plan-item)) { display: none; }
+.plan-item select { flex: 1; height: 40px; background: var(--raised); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0 10px; font-size: 15px; color: var(--text2); min-width: 0; }
+.plan-item input.name { font-size: 16px; }
+.pay-group h3 { margin-top: 16px; }

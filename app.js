@@ -213,16 +213,18 @@ function viewPay() {
       : `Goals get ${rm(p.goalDiff)} more than usual. They move forward about ${days} days.`;
   }
   const allDone = p.count > 0 && p.done === p.count;
-  const rows = plan.items.map((it) => {
+  const row = (it) => {
     const done = !!check.done[it.id];
     const val = p.amount(it);
     const changed = num(val) !== it.amount;
     return `<div class="pay-row">
       <button class="tick ${done ? 'on' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Done: ${esc(it.name)}"><span>${icon('check', 14)}</span></button>
-      <div class="grow"><span class="${done ? 'muted' : ''}">${esc(it.name)}</span><span class="hint">${esc(it.dest || '')}</span></div>
+      <div class="grow"><span class="${done ? 'muted' : ''}">${esc(it.name)}</span></div>
       <input class="amt num ${changed ? 'changed' : ''}" inputmode="decimal" data-pay="${it.id}" value="${esc(val)}" aria-label="${esc(it.name)} amount">
     </div>`;
-  }).join('');
+  };
+  const rows = payGroups(plan.items).filter((g) => g.items.length).map((g) =>
+    `<div class="pay-group"><div class="label-row"><h3>${esc(g.name)}</h3><span class="hint">${n(rm(g.items.reduce((s, it) => s + num(p.amount(it)), 0)).slice(3))}</span></div>${g.items.map(row).join('')}</div>`).join('');
   return `${header('Payday', `${monthLabel(check.month)} · take-home ${n(rm(plan.income))}`, `<button class="pill" data-act="sheet" data-sheet="plan">Edit plan</button>`)}
   <section class="panel">
     <div class="label-row"><span class="muted">Left to assign</span><span class="hint">${p.done} of ${p.count} moved</span></div>
@@ -361,19 +363,30 @@ function sheetGoal(id) {
 }
 
 
+const UNSET = '_none';
+// Payday lines grouped by the account the money comes from, in card order; lines with no account come last.
+function payGroups(items) {
+  const ids = [...S.data.accounts.map((acc) => acc.id), UNSET];
+  const from = (it) => (S.data.accounts.some((acc) => acc.id === it.from) ? it.from : UNSET);
+  return ids.map((id) => ({ id, name: id === UNSET ? 'Account not set' : S.data.accounts.find((acc) => acc.id === id).name, items: items.filter((it) => from(it) === id) }));
+}
+const accOptions = (sel) => [...S.data.accounts.map((acc) => `<option value="${acc.id}" ${acc.id === sel ? 'selected' : ''}>${esc(acc.name)}</option>`),
+  `<option value="${UNSET}" ${S.data.accounts.some((acc) => acc.id === sel) ? '' : 'selected'}>Account not set</option>`].join('');
+
 function sheetPlan() {
   const p = S.data.payday;
   return `${sheetBar('Usual payday plan', 'Save', 'f-plan')}
   <form id="f-plan" data-form="plan" class="sheet-scroll">
     <label class="line">Take-home pay<input class="num" inputmode="decimal" name="_income" value="${esc(p.income)}"></label>
     <h3>Every month</h3>
-    ${p.items.map((it) => `<div class="plan-item" data-move data-id="${it.id}">
-      <div class="row"><input class="grow-in name" name="n_${it.id}" value="${esc(it.name)}" aria-label="Name"><div class="move"><button type="button" data-act="up" aria-label="Move ${esc(it.name)} up">↑</button><button type="button" data-act="down" aria-label="Move ${esc(it.name)} down">↓</button></div></div>
-      <div class="row"><input class="grow-in" name="d_${it.id}" value="${esc(it.dest || '')}" placeholder="Paid from or goes to" aria-label="Paid from or goes to">
-      <input class="num amt" inputmode="decimal" name="a_${it.id}" value="${esc(it.amount)}" aria-label="Amount"><div class="move"><button type="button" class="bad" data-act="rm" aria-label="Remove ${esc(it.name)}">×</button></div></div>
-    </div>`).join('')}
+    ${payGroups(p.items).map((g) => `<div class="plan-group" data-group="${g.id}"><h3>${esc(g.name)}</h3>${g.items.map((it) => `<div class="plan-item" data-id="${it.id}">
+      <input class="name" name="n_${it.id}" value="${esc(it.name)}" aria-label="Name">
+      <div class="row"><select name="f_${it.id}" data-from aria-label="Paid from">${accOptions(it.from)}</select>
+      <input class="num amt" inputmode="decimal" name="a_${it.id}" value="${esc(it.amount)}" aria-label="Amount"></div>
+    </div>`).join('')}</div>`).join('')}
+    <p class="hint">Set an amount to 0 to remove a line.</p>
     <details><summary class="gold">Add a line</summary><div class="stack">
-      <label>Name<input name="_name"></label><label>Goes to<input name="_dest"></label>
+      <label>Name<input name="_name"></label><label>Paid from<select name="_from">${accOptions()}</select></label>
       <label>Amount<input class="num" inputmode="decimal" name="_amt"></label>
       <label>Type<select name="_kind"><option value="">Other</option><option value="guiltfree">Guilt-free</option><option value="goal">Goal</option></select></label>
     </div></details>
@@ -424,9 +437,6 @@ const ACT = {
     await save(); render();
     root.querySelector(`[data-act=accmove][data-i="${j}"][data-d="${el.dataset.d}"]`)?.focus();
   },
-  up: (el) => { const it = el.closest('[data-move]'); it.previousElementSibling?.matches('[data-move]') && it.after(it.previousElementSibling); el.focus(); },
-  down: (el) => { const it = el.closest('[data-move]'); it.nextElementSibling?.matches('[data-move]') && it.before(it.nextElementSibling); el.focus(); },
-  rm: (el) => el.closest('[data-move]').remove(),
   delline: async (el) => {
     const line = S.data.lines.find((l) => l.id === el.dataset.id);
     if (!confirm(`Remove ${line.name}? Do this once its money has been paid out or moved.`)) return;
@@ -534,9 +544,9 @@ const FORM = {
     // Order and removals come from the sheet as the user left it.
     p.items = [...f.querySelectorAll('.plan-item')].map((el) => {
       const id = el.dataset.id;
-      return { ...byId[id], name: f['n_' + id].value.trim() || byId[id].name, dest: f['d_' + id].value.trim(), amount: num(f['a_' + id].value) };
-    });
-    if (f._name.value.trim()) p.items.push({ id: uid(), name: f._name.value.trim(), dest: f._dest.value.trim(), amount: num(f._amt.value), kind: f._kind.value || undefined });
+      return { ...byId[id], name: f['n_' + id].value.trim() || byId[id].name, from: f['f_' + id].value, amount: num(f['a_' + id].value) };
+    }).filter((it) => it.amount > 0);
+    if (f._name.value.trim()) p.items.push({ id: uid(), name: f._name.value.trim(), from: f._from.value, amount: num(f._amt.value), kind: f._kind.value || undefined });
     await save(); S.sheet = null; render();
   },
 };
@@ -576,6 +586,10 @@ root.addEventListener('input', (e) => {
 });
 
 root.addEventListener('change', async (e) => {
+  if (e.target.matches('[data-from]')) {
+    e.target.closest('form').querySelector(`[data-group="${e.target.value}"]`).append(e.target.closest('.plan-item'));
+    return e.target.focus();
+  }
   if (e.target.dataset.input === 'import') return importFile(e.target.files[0]);
   const id = e.target.dataset.pay;
   if (!id) return;
