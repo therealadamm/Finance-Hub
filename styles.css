@@ -157,3 +157,8 @@ details .stack { margin-top: 8px; }
 .move button.bad { color: var(--bad); }
 .acc-head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
 .acc-head h3 { margin: 0; }
+
+.reorder { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.reorder-row { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 10px 0 18px; border-radius: 14px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,0.4); }
+.reorder-row button { width: 44px; height: 40px; border-radius: 10px; border: 0; background: rgba(0,0,0,0.22); color: inherit; font-size: 18px; }
+.reorder-row button:disabled { opacity: 0.3; }

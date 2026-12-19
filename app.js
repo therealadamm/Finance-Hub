@@ -137,8 +137,12 @@ function viewHome() {
     <p class="muted small">Guilt-free ${n(rm(s.guiltfree).slice(3))} + buffer ${n(rm(s.buffer).slice(3))}</p>
   </section>
   <section>
-    <div class="label-row"><h2>Accounts</h2><span class="hint">Tap a card</span></div>
-    <div class="stack-cards">${S.data.accounts.map(card).join('')}</div>
+    <div class="label-row"><h2>Accounts</h2><button class="link small" data-act="reorder">${S.reorder ? 'Done' : 'Reorder'}</button></div>
+    ${S.reorder ? `<div class="reorder">${S.data.accounts.map((acc, i) => `<div class="reorder-row" style="background:${brandOf(acc).bg};color:${brandOf(acc).fg}">
+        <span class="grow">${esc(acc.name)}</span>
+        <button data-act="accmove" data-i="${i}" data-d="-1" aria-label="Move ${esc(acc.name)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button data-act="accmove" data-i="${i}" data-d="1" aria-label="Move ${esc(acc.name)} down" ${i === S.data.accounts.length - 1 ? 'disabled' : ''}>↓</button>
+      </div>`).join('')}</div>` : `<div class="stack-cards">${S.data.accounts.map(card).join('')}</div>`}
   </section>
   <section class="panel">
     <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash))}</div>
@@ -321,7 +325,7 @@ function sheetUpdate() {
   const groups = S.data.accounts.map((a) => {
     const rows = S.data.lines.filter((l) => l.account === a.id).map((l) =>
       `<div class="line"><button type="button" class="del" data-act="delline" data-id="${l.id}" aria-label="Remove ${esc(l.name)}">×</button><label for="u-${l.id}" class="grow">${esc(l.name)}</label><input id="u-${l.id}" class="num" inputmode="decimal" name="${l.id}" value="${esc(l.amount)}"></div>`).join('');
-    return rows ? `<div class="acc-group" data-move data-acc="${a.id}"><div class="acc-head"><h3>${esc(a.name)}</h3><div class="move"><button type="button" data-act="up" aria-label="Move ${esc(a.name)} card up">↑</button><button type="button" data-act="down" aria-label="Move ${esc(a.name)} card down">↓</button></div></div>${rows}</div>` : '';
+    return rows ? `<h3>${esc(a.name)}</h3>${rows}` : '';
   }).join('');
   return `${sheetBar('Update balances', 'Save', 'f-update')}
   <form id="f-update" data-form="update" class="sheet-scroll">
@@ -413,6 +417,13 @@ const ACT = {
     S.data.check = { month: `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, '0')}`, done: {}, amounts: {} };
     await save(); render();
   },
+  reorder: () => { S.reorder = !S.reorder; S.open = -1; render(); },
+  accmove: async (el) => {
+    const list = S.data.accounts, i = +el.dataset.i, j = i + +el.dataset.d;
+    [list[i], list[j]] = [list[j], list[i]];
+    await save(); render();
+    root.querySelector(`[data-act=accmove][data-i="${j}"][data-d="${el.dataset.d}"]`)?.focus();
+  },
   up: (el) => { const it = el.closest('[data-move]'); it.previousElementSibling?.matches('[data-move]') && it.after(it.previousElementSibling); el.focus(); },
   down: (el) => { const it = el.closest('[data-move]'); it.nextElementSibling?.matches('[data-move]') && it.before(it.nextElementSibling); el.focus(); },
   rm: (el) => el.closest('[data-move]').remove(),
@@ -490,8 +501,6 @@ const FORM = {
   },
   async update(f) {
     for (const l of S.data.lines) if (f[l.id]) l.amount = num(f[l.id].value);
-    const order = [...f.querySelectorAll('.acc-group')].map((g) => g.dataset.acc);
-    S.data.accounts.sort((x, y) => (order.indexOf(x.id) + 1 || 999) - (order.indexOf(y.id) + 1 || 999));
     const jl = S.data.lines.find((l) => l.id === f._jobline.value);
     if (jl) { jl.rest = f._job.value; jl.split = []; }
     const name = f._name.value.trim();
