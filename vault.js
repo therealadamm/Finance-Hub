@@ -111,9 +111,9 @@ export async function bioOpen() {
     const key = await crypto.subtle.importKey('raw', unb64(password), 'AES-GCM', true, ['encrypt', 'decrypt']);
     try { return await decryptWith(key, parse(raw())); } catch { throw new Error('the saved fingerprint key is out of date'); }
   }
-  const bio = JSON.parse(localStorage.getItem(BIO));
-  const wrap = await prfKey(unb64(bio.id));
-  const rawKey = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(bio.iv) }, wrap, unb64(bio.ct));
+  const saved = JSON.parse(localStorage.getItem(BIO));
+  const wrap = await prfKey(unb64(saved.id));
+  const rawKey = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(saved.iv) }, wrap, unb64(saved.ct));
   const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', true, ['encrypt', 'decrypt']);
   return decryptWith(key, parse(raw()));
 }
