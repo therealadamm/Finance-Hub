@@ -1,0 +1,19 @@
+{
+  "name": "finance-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Private money overview. Builds an Android APK with Capacitor.",
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "@capgo/capacitor-native-biometric": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

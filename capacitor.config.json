@@ -1,0 +1,9 @@
+{
+  "appId": "com.therealadamm.financeapp",
+  "appName": "Finance App",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

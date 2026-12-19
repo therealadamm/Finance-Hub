@@ -1,6 +1,6 @@
 // Run: node test.mjs   (made-up numbers, never real balances)
 import assert from 'node:assert/strict';
-import { roleTotals, summary, verdict, payday, monthsToFill } from './core.js';
+import { roleTotals, summary, verdict, payday, monthsToFill, nextMilestone } from './core.js';
 
 const lines = [
   { amount: 2100, split: [['emergency', 2000]], rest: 'buffer' },
@@ -37,5 +37,9 @@ assert.equal(p.done, 1);
 assert.equal(monthsToFill({ target: 10000, monthly: 900 }, 0), 12);
 assert.equal(monthsToFill({ target: 100 }, 100), 0);
 assert.equal(monthsToFill({ target: 100 }, 0), null);
+
+assert.equal(nextMilestone({ target: 20000 }, 0), 5000);
+assert.equal(nextMilestone({ target: 20000 }, 5000), 10000);
+assert.equal(nextMilestone({ target: 20000 }, 19999), 20000);
 
 console.log('all good');

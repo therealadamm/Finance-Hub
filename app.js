@@ -43,7 +43,7 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (s) => parseFloat(String(s).replace(/[^0-9.]/g, '')) || 0;
 const n = (v) => `<span class="num">${esc(v)}</span>`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD, not UTC
 const uid = () => Math.random().toString(36).slice(2, 9);
 const monthLabel = (ym) => new Date(ym + '-01T00:00').toLocaleString('en-MY', { month: 'long', year: 'numeric' });
 
@@ -53,6 +53,7 @@ const EMPTY = {
   goals: [],
   payday: { income: 0, items: [] },
   check: { month: today().slice(0, 7), done: {}, amounts: {} },
+  streak: 0,
   lastUpdate: null,
 };
 
@@ -218,27 +219,47 @@ function viewPay() {
   <button class="link" data-act="payreset">Reset to my usual plan</button>`;
 }
 
+function ring(pct, size, stroke) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, arc = Math.max(pct > 0 ? 2 : 0, (c * pct) / 100);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#252B35" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#E3B55B" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${arc} ${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
+}
+
 function viewGoals() {
   const s = core.summary(S.data);
-  const pace = core.goalPace(S.data);
   const now = new Date();
-  let latest = 0;
-  const items = S.data.goals.map((g) => {
+  const all = S.data.goals.map((g) => {
     const saved = core.goalSaved(g, s.t);
-    const m = core.monthsToFill(g, saved);
-    if (m) latest = Math.max(latest, m);
-    const pct = Math.min(100, g.target ? (saved / g.target) * 100 : 0);
-    const note = m === 0 ? 'Done' : m === null ? 'No monthly amount set' : `${rm(g.monthly)} a month, full around ${core.addMonths(now, m)}`;
-    return `<button class="goal" data-act="sheet" data-sheet="goal" data-id="${g.id}">
-      <span class="label-row"><span class="gname">${esc(g.name)}</span><span class="muted">${n(rm(saved).slice(3))} / ${n(rm(g.target).slice(3))}</span></span>
-      <span class="progress"><i style="width:${pct}%;background:${m === 0 ? '#6FBF8E' : '#E3B55B'}"></i></span>
-      <span class="hint">${note}</span>
-    </button>`;
-  }).join('');
-  const paceCard = pace > 0
-    ? `<section class="panel"><p class="strong">Goals get ${n(rm(pace))} a month</p><p class="muted small">At this pace every goal is full by around ${core.addMonths(now, latest)}.</p></section>`
-    : '';
-  return `${header('Goals', '', `<button class="pill" data-act="sheet" data-sheet="goal">${icon('plus', 16)}Add goal</button>`)}${paceCard}<section class="goals">${items || '<p class="muted">No goals yet.</p>'}</section>`;
+    return { g, saved, pct: g.target ? Math.min(100, (saved / g.target) * 100) : 0, m: core.monthsToFill(g, saved) };
+  });
+  const active = all.filter((x) => x.m !== 0);
+  const done = all.filter((x) => x.m === 0);
+  const focus = active.find((x) => x.g.id === S.focus) || active[0];
+  const add = `<button class="pill" data-act="sheet" data-sheet="goal">${icon('plus', 16)}Add goal</button>`;
+  if (!focus && !done.length) return `${header('Goals', '', add)}<p class="muted">No goals yet.</p>`;
+
+  let hero = '';
+  if (focus) {
+    const { g, saved, pct, m } = focus;
+    const when = m === null ? 'No monthly amount yet' : `Full around ${core.addMonths(now, m)}`;
+    const next = core.nextMilestone(g, saved);
+    const paydays = g.monthly > 0 ? Math.ceil((next - saved) / g.monthly) : null;
+    const streak = S.data.streak || 0;
+    const dots = Array.from({ length: 12 }, (_, i) => `<i class="${i < streak ? 'on' : ''}"></i>`).join('');
+    hero = `<section class="panel hero-goal">
+      <div class="ring-wrap">${ring(pct, 176, 14)}<div><span class="ring-pct num">${Math.floor(pct)}%</span><span class="hint">${esc(g.name)}</span></div></div>
+      <p class="muted center">${n(rm(saved))} saved · ${n(rm(g.target - saved))} to go<br>${when}</p>
+      <p class="milestone">Next milestone ${n(rm(next))}${paydays ? ` · about ${paydays} payday${paydays === 1 ? '' : 's'} away` : ''}</p>
+      <div class="streak"><span class="hint">${streak ? `${streak} payday${streak === 1 ? '' : 's'} in a row` : 'Your streak starts at your first finished payday'}</span><div class="dots">${dots}</div></div>
+      <button class="link small" data-act="sheet" data-sheet="goal" data-id="${g.id}">Edit this goal</button>
+    </section>`;
+  }
+  const others = active.filter((x) => x !== focus).map(({ g, saved, pct, m }) => `<button class="goal-row" data-act="focus" data-id="${g.id}">
+      ${ring(pct, 48, 6)}<span class="grow"><span class="gname">${esc(g.name)}</span><span class="hint">${n(rm(saved).slice(3))} of ${n(rm(g.target).slice(3))} · ${m === null ? 'no monthly amount' : 'full around ' + core.addMonths(now, m)}</span></span>
+    </button>`).join('');
+  const doneRows = done.map(({ g, saved }) => `<button class="done-row" data-act="sheet" data-sheet="goal" data-id="${g.id}"><b>${icon('check', 14)}</b><span class="grow">${esc(g.name)}</span>${n(rm(saved).slice(3))}</button>`).join('');
+  return `${header('Goals', '', add)}${hero}
+    ${others ? `<section class="goals">${others}</section>` : ''}
+    ${doneRows ? `<section><p class="hint">Done</p>${doneRows}</section>` : ''}`;
 }
 
 function affordCtx() {
@@ -367,9 +388,13 @@ const ACT = {
   preset: (el) => { S.price = el.dataset.v; render(); },
   tick: async (el) => { const d = S.data.check.done; d[el.dataset.id] = !d[el.dataset.id]; await save(); render(); },
   payreset: async () => { S.data.check.amounts = {}; await save(); render(); },
+  focus: (el) => { S.focus = el.dataset.id; render(); },
   newmonth: async () => {
     const [y, m] = S.data.check.month.split('-').map(Number);
-    S.data.check = { month: new Date(y, m, 1).toISOString().slice(0, 7), done: {}, amounts: {} };
+    const goalLines = S.data.payday.items.filter((it) => it.kind === 'goal');
+    const funded = goalLines.length > 0 && goalLines.every((it) => S.data.check.done[it.id] && num(S.data.check.amounts[it.id] ?? it.amount) > 0);
+    S.data.streak = funded ? (S.data.streak || 0) + 1 : 0;
+    S.data.check = { month: `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, '0')}`, done: {}, amounts: {} };
     await save(); render();
   },
   delline: async (el) => {
@@ -384,10 +409,15 @@ const ACT = {
     await save(); S.sheet = null; render();
   },
   lock: () => location.reload(),
-  backup: () => {
+  backup: async () => {
+    const name = `finance-backup-${today()}.json`;
+    if (vault.isNative()) { // Android WebView can't download, so save to the app's cache and open the share sheet
+      const { uri } = await vault.native('Filesystem').writeFile({ path: name, data: vault.raw(), directory: 'CACHE', encoding: 'utf8' });
+      return vault.native('Share').share({ title: name, files: [uri] });
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([vault.raw()], { type: 'application/json' }));
-    a.download = `finance-backup-${today()}.json`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
@@ -525,5 +555,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && !vault.isNative()) navigator.serviceWorker.register('sw.js');
 render();

@@ -2,3 +2,7 @@
 finance-backup-*.json
 finance-starter*.json
 *.local.json
+node_modules/
+www/
+android/
+*.jks

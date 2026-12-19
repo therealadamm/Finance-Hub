@@ -11,7 +11,7 @@ const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 export const exists = () => localStorage.getItem(STORE) !== null;
 export const raw = () => localStorage.getItem(STORE);
-export const erase = () => { localStorage.removeItem(STORE); localStorage.removeItem(BIO); };
+export const erase = () => { bioOff(); localStorage.removeItem(STORE); };
 
 async function derive(pass, salt) {
   const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
@@ -57,7 +57,16 @@ async function decryptWith(key, file) {
 // encrypts a copy of the vault key. The passphrase still works as a fallback.
 const PRF_SALT = te.encode('finance-app-unlock-v1');
 export const bioOn = () => localStorage.getItem(BIO) !== null;
-export const bioOff = () => localStorage.removeItem(BIO);
+export function bioOff() {
+  if (localStorage.getItem(BIO)?.includes('native')) native('NativeBiometric')?.deleteCredentials({ server: SERVER }).catch(() => {});
+  localStorage.removeItem(BIO);
+}
+
+// In the Android app the phone's own fingerprint API keeps the key in the Android Keystore.
+const SERVER = 'finance-app.local';
+export const isNative = () => !!window.Capacitor?.isNativePlatform?.();
+export const native = (name) => window.Capacitor?.Plugins?.[name] ?? window.Capacitor?.registerPlugin?.(name);
+const bio = () => native('NativeBiometric');
 
 async function prfKey(credId) {
   const res = await navigator.credentials.get({ publicKey: {
@@ -72,6 +81,13 @@ async function prfKey(credId) {
 }
 
 export async function bioEnable(box) {
+  if (isNative()) {
+    const rawKey = b64(await crypto.subtle.exportKey('raw', box.key));
+    await bio().verifyIdentity({ reason: 'Turn on fingerprint unlock', title: 'Finance App' });
+    await bio().setCredentials({ username: 'vault', password: rawKey, server: SERVER });
+    localStorage.setItem(BIO, JSON.stringify({ native: true }));
+    return;
+  }
   const cred = await navigator.credentials.create({ publicKey: {
     rp: { name: 'Finance App' },
     user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'Finance App', displayName: 'Finance App' },
@@ -89,6 +105,12 @@ export async function bioEnable(box) {
 }
 
 export async function bioOpen() {
+  if (isNative()) {
+    await bio().verifyIdentity({ reason: 'Unlock Finance App', title: 'Finance App' });
+    const { password } = await bio().getCredentials({ server: SERVER });
+    const key = await crypto.subtle.importKey('raw', unb64(password), 'AES-GCM', true, ['encrypt', 'decrypt']);
+    return decryptWith(key, parse(raw()));
+  }
   const bio = JSON.parse(localStorage.getItem(BIO));
   const wrap = await prfKey(unb64(bio.id));
   const rawKey = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(bio.iv) }, wrap, unb64(bio.ct));

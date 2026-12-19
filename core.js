@@ -51,6 +51,12 @@ export function monthsToFill(goal, saved) {
   return Math.ceil(left / goal.monthly);
 }
 
+// Next quarter mark of the target (25%, 50%, 75%, 100%).
+export function nextMilestone(goal, saved) {
+  const step = goal.target / 4;
+  return Math.min(goal.target, (Math.floor(saved / step) + 1) * step);
+}
+
 export function addMonths(date, months) {
   const d = new Date(date.getFullYear(), date.getMonth() + months, 1);
   return d.toLocaleString('en-MY', { month: 'short', year: 'numeric' });

@@ -125,3 +125,19 @@ details .stack { margin-top: 8px; }
 .gate .secondary { margin-top: 12px; }
 .stack label.file { flex-direction: row; font-size: 15px; color: var(--text); }
 .file input { display: none; }
+
+.hero-goal { align-items: center; gap: 14px; }
+.ring-wrap { position: relative; width: 176px; height: 176px; }
+.ring-wrap > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; padding: 0 28px; }
+.ring-pct { font-size: 40px; font-weight: 600; }
+.center { text-align: center; line-height: 21px; }
+.milestone { align-self: stretch; border-radius: 12px; background: rgba(227,181,91,0.1); border: 1px solid rgba(227,181,91,0.3); padding: 12px 14px; font-size: 14px; color: #F0CB80; }
+.streak { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+.dots { display: flex; justify-content: space-between; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--raised); }
+.dots i.on { background: var(--gold); }
+.goal-row, .done-row { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.goal-row:focus-visible, .done-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 6px; }
+.done-row { min-height: 48px; border-top: 1px solid rgba(255,255,255,0.06); gap: 12px; }
+.done-row b { width: 24px; height: 24px; border-radius: 50%; background: var(--good); color: var(--bg); display: flex; align-items: center; justify-content: center; }
+.done-row .num { color: var(--text2); }
