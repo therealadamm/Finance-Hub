@@ -143,7 +143,8 @@ function viewHome() {
   <section class="panel">
     <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash))}</div>
     <div class="bar">${bar.map(([r, v]) => `<i style="flex:${v};background:${ROLES[r].color}"></i>`).join('')}</div>
-    ${bar.slice().reverse().map(([r, v]) => `<div class="legend"><b style="background:${ROLES[r].color}"></b><span class="grow"><span>${ROLES[r].label}</span>${['idle', 'reserved'].includes(r) ? `<span class="hint">${esc(namesFor(r))}</span>` : ''}</span>${n(rm(v).slice(3))}</div>`).join('')}
+    ${bar.slice().reverse().map(([r, v]) => `<details class="legend-d"><summary class="legend"><b style="background:${ROLES[r].color}"></b><span class="grow">${ROLES[r].label}</span>${n(rm(v).slice(3))}</summary>
+      <div class="sources">${sourcesFor(r).map(([name, acc, amt]) => `<div><span class="grow"><span>${esc(name)}</span><span class="hint">${esc(acc)}</span></span>${n(rm(amt).slice(3))}</div>`).join('')}</div></details>`).join('')}
   </section>
   <section class="panel">
     <div class="label-row"><h2>Net worth</h2><span class="big2">${n(rm(s.netWorth))}</span></div>
@@ -188,6 +189,12 @@ function layoutStack() {
   wrap.style.height = Math.max(0, cards.length - 1) * step + h + (S.open >= 0 && S.open < cards.length - 1 ? extra : 0) + 'px';
 }
 
+// Which balances make up a pot, e.g. emergency fund = MAE Savings 3,000 + Tabung Emergency Fund 5,000 + CIMB 2,000.
+function sourcesFor(pot) {
+  const match = { spending: (r) => r === 'spending' || r === 'setaside', goals: (r) => r.startsWith('goal:') }[pot] || ((r) => r === pot);
+  const accName = (id) => S.data.accounts.find((a) => a.id === id)?.name || '';
+  return S.data.lines.flatMap((l) => core.splitLine(l).filter(([r, v]) => match(r) && v > 0).map(([, v]) => [l.name, accName(l.account), v]));
+}
 const namesFor = (role) => S.data.lines.filter((l) => l.rest === role && l.amount > 0).map((l) => l.name.replace(/^Tabung /, '')).join(', ');
 const goalName = (id) => S.data.goals.find((g) => g.id === id)?.name || 'Goal';
 
@@ -314,7 +321,7 @@ function sheetUpdate() {
   const groups = S.data.accounts.map((a) => {
     const rows = S.data.lines.filter((l) => l.account === a.id).map((l) =>
       `<div class="line"><button type="button" class="del" data-act="delline" data-id="${l.id}" aria-label="Remove ${esc(l.name)}">×</button><label for="u-${l.id}" class="grow">${esc(l.name)}</label><input id="u-${l.id}" class="num" inputmode="decimal" name="${l.id}" value="${esc(l.amount)}"></div>`).join('');
-    return rows ? `<h3>${esc(a.name)}</h3>${rows}` : '';
+    return rows ? `<div class="acc-group" data-move data-acc="${a.id}"><div class="acc-head"><h3>${esc(a.name)}</h3><div class="move"><button type="button" data-act="up" aria-label="Move ${esc(a.name)} card up">↑</button><button type="button" data-act="down" aria-label="Move ${esc(a.name)} card down">↓</button></div></div>${rows}</div>` : '';
   }).join('');
   return `${sheetBar('Update balances', 'Save', 'f-update')}
   <form id="f-update" data-form="update" class="sheet-scroll">
@@ -349,14 +356,18 @@ function sheetGoal(id) {
   </form>`;
 }
 
+
 function sheetPlan() {
   const p = S.data.payday;
   return `${sheetBar('Usual payday plan', 'Save', 'f-plan')}
   <form id="f-plan" data-form="plan" class="sheet-scroll">
     <label class="line">Take-home pay<input class="num" inputmode="decimal" name="_income" value="${esc(p.income)}"></label>
     <h3>Every month</h3>
-    ${p.items.map((it) => `<label class="line">${esc(it.name)}<input class="num" inputmode="decimal" name="${it.id}" value="${esc(it.amount)}"></label>`).join('')}
-    <p class="hint">Set an amount to 0 to remove it.</p>
+    ${p.items.map((it) => `<div class="plan-item" data-move data-id="${it.id}">
+      <div class="row"><input class="grow-in name" name="n_${it.id}" value="${esc(it.name)}" aria-label="Name"><div class="move"><button type="button" data-act="up" aria-label="Move ${esc(it.name)} up">↑</button><button type="button" data-act="down" aria-label="Move ${esc(it.name)} down">↓</button></div></div>
+      <div class="row"><input class="grow-in" name="d_${it.id}" value="${esc(it.dest || '')}" placeholder="Paid from or goes to" aria-label="Paid from or goes to">
+      <input class="num amt" inputmode="decimal" name="a_${it.id}" value="${esc(it.amount)}" aria-label="Amount"><div class="move"><button type="button" class="bad" data-act="rm" aria-label="Remove ${esc(it.name)}">×</button></div></div>
+    </div>`).join('')}
     <details><summary class="gold">Add a line</summary><div class="stack">
       <label>Name<input name="_name"></label><label>Goes to<input name="_dest"></label>
       <label>Amount<input class="num" inputmode="decimal" name="_amt"></label>
@@ -402,6 +413,9 @@ const ACT = {
     S.data.check = { month: `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, '0')}`, done: {}, amounts: {} };
     await save(); render();
   },
+  up: (el) => { const it = el.closest('[data-move]'); it.previousElementSibling?.matches('[data-move]') && it.after(it.previousElementSibling); el.focus(); },
+  down: (el) => { const it = el.closest('[data-move]'); it.nextElementSibling?.matches('[data-move]') && it.before(it.nextElementSibling); el.focus(); },
+  rm: (el) => el.closest('[data-move]').remove(),
   delline: async (el) => {
     const line = S.data.lines.find((l) => l.id === el.dataset.id);
     if (!confirm(`Remove ${line.name}? Do this once its money has been paid out or moved.`)) return;
@@ -476,6 +490,8 @@ const FORM = {
   },
   async update(f) {
     for (const l of S.data.lines) if (f[l.id]) l.amount = num(f[l.id].value);
+    const order = [...f.querySelectorAll('.acc-group')].map((g) => g.dataset.acc);
+    S.data.accounts.sort((x, y) => (order.indexOf(x.id) + 1 || 999) - (order.indexOf(y.id) + 1 || 999));
     const jl = S.data.lines.find((l) => l.id === f._jobline.value);
     if (jl) { jl.rest = f._job.value; jl.split = []; }
     const name = f._name.value.trim();
@@ -505,8 +521,12 @@ const FORM = {
   async plan(f) {
     const p = S.data.payday;
     p.income = num(f._income.value);
-    for (const it of p.items) it.amount = num(f[it.id].value);
-    p.items = p.items.filter((it) => it.amount > 0);
+    const byId = Object.fromEntries(p.items.map((it) => [it.id, it]));
+    // Order and removals come from the sheet as the user left it.
+    p.items = [...f.querySelectorAll('.plan-item')].map((el) => {
+      const id = el.dataset.id;
+      return { ...byId[id], name: f['n_' + id].value.trim() || byId[id].name, dest: f['d_' + id].value.trim(), amount: num(f['a_' + id].value) };
+    });
     if (f._name.value.trim()) p.items.push({ id: uid(), name: f._name.value.trim(), dest: f._dest.value.trim(), amount: num(f._amt.value), kind: f._kind.value || undefined });
     await save(); S.sheet = null; render();
   },

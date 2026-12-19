@@ -5,18 +5,21 @@ export const NOT_CASH = ['invest', 'locked'];
 
 // Each line is one balance the user types (an account or a tabung).
 // `split` carves fixed amounts out of it for other roles; whatever is left goes to `rest`.
+export function splitLine(line) {
+  const parts = [];
+  let left = Number(line.amount) || 0;
+  for (const [role, fixed] of line.split || []) {
+    const take = Math.min(fixed, Math.max(left, 0));
+    parts.push([role, take]);
+    left -= take;
+  }
+  parts.push([line.rest, left]);
+  return parts;
+}
+
 export function roleTotals(lines) {
   const t = {};
-  const add = (role, n) => { t[role] = (t[role] || 0) + n; };
-  for (const line of lines) {
-    let left = Number(line.amount) || 0;
-    for (const [role, fixed] of line.split || []) {
-      const take = Math.min(fixed, Math.max(left, 0));
-      add(role, take);
-      left -= take;
-    }
-    add(line.rest, left);
-  }
+  for (const line of lines) for (const [role, n] of splitLine(line)) t[role] = (t[role] || 0) + n;
   return t;
 }
 

@@ -141,3 +141,19 @@ details .stack { margin-top: 8px; }
 .done-row { min-height: 48px; border-top: 1px solid rgba(255,255,255,0.06); gap: 12px; }
 .done-row b { width: 24px; height: 24px; border-radius: 50%; background: var(--good); color: var(--bg); display: flex; align-items: center; justify-content: center; }
 .done-row .num { color: var(--text2); }
+
+.legend-d summary { list-style: none; cursor: pointer; }
+.legend-d summary::-webkit-details-marker { display: none; }
+.legend-d[open] summary .grow { color: var(--gold); }
+.sources { padding: 0 0 8px 22px; display: flex; flex-direction: column; gap: 6px; }
+.sources > div { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.plan-item { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.06); }
+.plan-item input { height: 40px; background: var(--raised); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0 10px; font-size: 16px; color: var(--text); min-width: 0; }
+.plan-item .grow-in { flex: 1; font-size: 14px; color: var(--text2); }
+.plan-item .grow-in.name { font-size: 16px; color: var(--text); }
+.plan-item .amt { width: 84px; flex: none; }
+.move { display: flex; gap: 8px; }
+.move button { width: 40px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text2); font-size: 16px; }
+.move button.bad { color: var(--bad); }
+.acc-head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.acc-head h3 { margin: 0; }

@@ -1,6 +1,6 @@
 // Run: node test.mjs   (made-up numbers, never real balances)
 import assert from 'node:assert/strict';
-import { roleTotals, summary, verdict, payday, monthsToFill, nextMilestone } from './core.js';
+import { splitLine, roleTotals, summary, verdict, payday, monthsToFill, nextMilestone } from './core.js';
 
 const lines = [
   { amount: 2100, split: [['emergency', 2000]], rest: 'buffer' },
@@ -14,6 +14,8 @@ const t = roleTotals(lines);
 assert.equal(t.emergency, 3400);
 assert.equal(t.buffer, 100);
 assert.equal(t.guiltfree, 800);
+
+assert.deepEqual(splitLine(lines[0]), [['emergency', 2000], ['buffer', 100]]);
 
 const s = summary({ lines });
 assert.equal(s.free, 900);
