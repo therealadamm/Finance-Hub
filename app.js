@@ -10,6 +10,7 @@ const BRANDS = {
   wahed: { bg: 'linear-gradient(135deg,#55585E 0%,#2B2D31 55%,#17181B 100%)', fg: '#fff', ring: 'rgba(247,209,51,0.45)', logo: 'logos/wahed.png', shape: 'mark', h: 20, hideName: true },
   asnb: { bg: 'linear-gradient(135deg,#3552E6 0%,#1A36C4 50%,#0D1F74 100%)', fg: '#fff', ring: 'rgba(25,200,245,0.45)', logo: 'logos/asnb.png', shape: 'mark', h: 20, hideName: true },
   kwsp: { bg: 'linear-gradient(135deg,#3A3FA8 0%,#25297A 55%,#14164A 100%)', fg: '#fff', ring: 'rgba(201,162,77,0.6)', logo: 'logos/kwsp.png', shape: 'mark', h: 30, hideName: true },
+  ryt: { bg: 'linear-gradient(135deg,#3B3BF0 0%,#1E1EC8 52%,#0D0D6B 100%)', fg: '#fff', ring: 'rgba(255,255,255,0.18)', logo: 'logos/ryt.png', shape: 'mark', h: 26, hideName: true },
   other: { bg: 'linear-gradient(135deg,#4A5160 0%,#2C313B 55%,#171A20 100%)', fg: '#fff', ring: 'rgba(255,255,255,0.14)' },
 };
 
@@ -154,8 +155,12 @@ function viewHome() {
   </section>`;
 }
 
+// Accounts added as "other" still get their bank's look when the name matches one (e.g. "Ryt Bank").
+const brandOf = (acc) => BRANDS[acc.brand !== 'other' && acc.brand]
+  || BRANDS[Object.keys(BRANDS).find((k) => k !== 'other' && acc.name.toLowerCase().replace(/[^a-z]/g, '').includes(k))] || BRANDS.other;
+
 function card(acc, i) {
-  const b = BRANDS[acc.brand] || BRANDS.other;
+  const b = brandOf(acc);
   const lines = S.data.lines.filter((l) => l.account === acc.id);
   const total = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const t = core.roleTotals(lines);

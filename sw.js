@@ -1,8 +1,8 @@
 // Caches the app's own files so it opens offline. Never touches your data.
-const CACHE = 'finance-v6';
+const CACHE = 'finance-v7';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'vault.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png',
-  'logos/maybank.png', 'logos/cimb.png', 'logos/tng.png', 'logos/wahed.png', 'logos/asnb.png', 'logos/kwsp.png'];
+  'logos/maybank.png', 'logos/cimb.png', 'logos/tng.png', 'logos/wahed.png', 'logos/asnb.png', 'logos/kwsp.png', 'logos/ryt.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
