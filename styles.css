@@ -167,3 +167,23 @@ details .stack { margin-top: 8px; }
 .plan-item select { flex: 1; height: 40px; background: var(--raised); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0 10px; font-size: 15px; color: var(--text2); min-width: 0; }
 .plan-item input.name { font-size: 16px; }
 .pay-group h3 { margin-top: 16px; }
+
+/* lock screen */
+.lock { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top) + 120px) 24px calc(env(safe-area-inset-bottom) + 32px); }
+.lock-glow { position: absolute; left: 0; right: 0; top: -120px; height: 520px; background: radial-gradient(60% 50% at 50% 50%, rgba(63,184,168,0.22), rgba(63,184,168,0) 70%); pointer-events: none; }
+.lock-brand { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.lock-brand img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 18px 40px rgba(0,0,0,0.5); margin-bottom: 12px; }
+.lock-brand h1 { font-size: 28px; letter-spacing: -0.3px; }
+.lock-brand p { color: var(--text2); }
+.lock-brand.small img { width: 72px; height: 72px; border-radius: 17px; }
+.lock-brand.small h1 { font-size: 24px; }
+.lock-touch { position: relative; margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--text2); }
+.fp-btn { width: 88px; height: 88px; border-radius: 50%; border: 1px solid rgba(227,181,91,0.45); background: rgba(227,181,91,0.1); color: var(--gold); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 10px rgba(227,181,91,0.05); transition: transform 120ms ease, background-color 150ms ease; }
+.fp-btn:active { transform: scale(0.96); background: rgba(227,181,91,0.18); }
+.lock-alt { margin-top: 40px; color: var(--text); text-align: center; }
+.lock-form { position: relative; width: 100%; display: flex; flex-direction: column; gap: 12px; margin-top: 48px; }
+.lock-form label { font-size: 13px; color: var(--text2); }
+.lock-form input { height: 56px; border-radius: 16px; background: var(--surface); border: 1.5px solid rgba(255,255,255,0.12); padding: 0 16px; font-size: 18px; color: var(--text); }
+.lock-form input:focus { border-color: var(--gold); outline: none; }
+.lock-form .primary { height: 56px; border-radius: 16px; font-size: 17px; margin-top: 4px; }
+.center-btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }

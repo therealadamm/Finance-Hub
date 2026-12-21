@@ -95,18 +95,37 @@ function renderSetup() {
   </main>`;
 }
 
+const FINGERPRINT = '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>';
+const fingerprint = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FINGERPRINT}</svg>`;
+let autoBio = true; // offer the fingerprint once when the lock screen first appears
+
 function renderLock() {
   root.className = '';
   const bio = vault.bioOn();
-  root.innerHTML = `<main class="gate">
-    <h1>FinanceHub</h1>
-    ${bio ? '<button class="primary" data-act="bio">Unlock with fingerprint</button>' : ''}
-    <form data-form="unlock" class="stack ${bio ? 'secondary' : ''}">
-      <label>Passphrase<input name="p" type="password" autocomplete="current-password" required autofocus></label>
-      <p class="error" role="alert">${esc(S.msg)}</p>
-      <button class="primary" type="submit">Unlock</button>
-    </form>
+  const pass = S.usePass || !bio;
+  root.innerHTML = `<main class="lock">
+    <div class="lock-glow"></div>
+    <div class="lock-brand ${pass ? 'small' : ''}">
+      <img src="icons/icon-192.png" alt="">
+      <h1>FinanceHub</h1>
+      ${pass ? '' : '<p>Locked · your balances stay on this phone</p>'}
+    </div>
+    ${pass ? `<form data-form="unlock" class="lock-form">
+        <label for="lock-p">Passphrase</label>
+        <input id="lock-p" name="p" type="password" autocomplete="current-password" required>
+        <p class="error" role="alert">${esc(S.msg)}</p>
+        <button class="primary" type="submit">Unlock</button>
+        ${bio ? `<button type="button" class="link muted center-btn" data-act="usebio">${fingerprint(18)}Use fingerprint</button>` : ''}
+      </form>`
+    : `<div class="lock-touch">
+        <button class="fp-btn" data-act="bio" aria-label="Unlock with fingerprint">${fingerprint(44)}</button>
+        <p>Touch to unlock</p>
+        <p class="error" role="alert">${esc(S.msg)}</p>
+      </div>
+      <button class="link lock-alt" data-act="usepass">Use passphrase instead</button>`}
   </main>`;
+  if (pass) root.querySelector('#lock-p').focus();
+  else if (autoBio && vault.isNative()) { autoBio = false; ACT.bio(); }
 }
 
 function header(title, sub, actions = '') {
@@ -461,11 +480,13 @@ const ACT = {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
+  usepass: () => { S.usePass = true; S.msg = ''; render(); },
+  usebio: () => { S.usePass = false; S.msg = ''; render(); },
   bio: async () => {
     try { Object.assign(S, await vault.bioOpen()); S.msg = ''; render(); } catch (e) {
       // Show the real reason so it can be fixed; cancelling is not an error worth explaining.
       const why = String(e?.message || e?.code || e);
-      fail(/cancel/i.test(why) ? '' : `Fingerprint did not work (${why}). Unlock with your passphrase, then turn fingerprint off and on again in Settings.`);
+      fail(/cancel/i.test(why) ? '' : `Fingerprint didn't work (${why}). Use your passphrase, then turn fingerprint off and on again in Settings.`);
     }
   },
   biotoggle: async () => {
@@ -492,7 +513,7 @@ const FORM = {
     S.data = data; S.msg = ''; render();
   },
   async unlock(f) {
-    try { Object.assign(S, await vault.open(f.p.value)); } catch { return fail('Wrong passphrase.'); }
+    try { Object.assign(S, await vault.open(f.p.value)); } catch { return fail('Not quite. Check for typos and try again'); }
     S.msg = ''; render();
   },
   async restore(f) {
