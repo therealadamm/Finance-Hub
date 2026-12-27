@@ -26,7 +26,7 @@ const ROLES = {
   invest: { label: 'Invested' },
   locked: { label: 'Locked' },
 };
-const BAR_ORDER = ['emergency', 'reserved', 'goals', 'idle', 'spending', 'buffer', 'guiltfree'];
+const BAR_ORDER = ['emergency', 'reserved', 'goals', 'idle', 'buffer', 'guiltfree']; // planned spending is left out on purpose
 
 const ICON = {
   home: 'M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-3H4z',
@@ -134,7 +134,7 @@ function header(title, sub, actions = '') {
 
 function updatedText() {
   const d = S.data.lastUpdate;
-  if (!d) return '<span class="warn">No balances yet. Tap Update</span>';
+  if (!d) return '<span class="warn">Not updated yet. Tap Update</span>';
   const days = Math.floor((Date.now() - new Date(d + 'T00:00')) / 864e5);
   const label = new Date(d + 'T00:00').toLocaleString('en-MY', { day: 'numeric', month: 'short' });
   return days >= 7 ? `<span class="warn">Updated ${label}. Time for this week's update</span>` : `Updated ${label}`;
@@ -143,7 +143,7 @@ function updatedText() {
 function viewHome() {
   const s = core.summary(S.data);
   const goalsTotal = Object.entries(s.t).filter(([r]) => r.startsWith('goal:')).reduce((a, [, v]) => a + v, 0);
-  const pot = { goals: goalsTotal, spending: (s.t.spending || 0) + (s.t.setaside || 0) }; // tabung like sports/skincare count as planned spending
+  const pot = { goals: goalsTotal };
   const bar = BAR_ORDER.map((r) => [r, pot[r] ?? s.t[r] ?? 0]).filter(([, v]) => v > 0);
   const actions = `
     <button class="icon-btn" data-act="hide" aria-label="${S.hide ? 'Show balances' : 'Hide balances'}">${icon(S.hide ? 'eyeOff' : 'eye', 18)}</button>
@@ -164,10 +164,11 @@ function viewHome() {
       </div>`).join('')}</div>` : `<div class="stack-cards">${S.data.accounts.map(card).join('')}</div>`}
   </section>
   <section class="panel">
-    <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash))}</div>
+    <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash - s.planned))}</div>
     <div class="bar">${bar.map(([r, v]) => `<i style="flex:${v};background:${ROLES[r].color}"></i>`).join('')}</div>
     ${bar.slice().reverse().map(([r, v]) => `<details class="legend-d"><summary class="legend"><b style="background:${ROLES[r].color}"></b><span class="grow">${ROLES[r].label}</span>${n(rm(v).slice(3))}</summary>
       <div class="sources">${sourcesFor(r).map(([name, acc, amt]) => `<div><span class="grow"><span>${esc(name)}</span><span class="hint">${esc(acc)}</span></span>${n(rm(amt).slice(3))}</div>`).join('')}</div></details>`).join('')}
+    ${s.planned > 0 ? '<p class="hint">Money for planned spending is left out here. Your accounts and net worth still count it.</p>' : ''}
   </section>
   <section class="panel">
     <div class="label-row"><h2>Net worth</h2><span class="big2">${n(rm(s.netWorth))}</span></div>
@@ -214,7 +215,7 @@ function layoutStack() {
 
 // Which balances make up a pot, e.g. emergency fund = MAE Savings 3,000 + Tabung Emergency Fund 5,000 + CIMB 2,000.
 function sourcesFor(pot) {
-  const match = { spending: (r) => r === 'spending' || r === 'setaside', goals: (r) => r.startsWith('goal:') }[pot] || ((r) => r === pot);
+  const match = { goals: (r) => r.startsWith('goal:') }[pot] || ((r) => r === pot);
   const accName = (id) => S.data.accounts.find((a) => a.id === id)?.name || '';
   return S.data.lines.flatMap((l) => core.splitLine(l).filter(([r, v]) => match(r) && v > 0).map(([, v]) => [l.name, accName(l.account), v]));
 }
@@ -287,12 +288,12 @@ function viewGoals() {
       <p class="muted center">${n(rm(saved))} saved · ${n(rm(g.target - saved))} to go<br>${when}</p>
       <p class="milestone">Next milestone ${n(rm(next))}${paydays ? ` · about ${paydays} payday${paydays === 1 ? '' : 's'} away` : ''}</p>
       <div class="streak"><span class="hint">${streak ? `${streak} payday${streak === 1 ? '' : 's'} in a row` : 'Your streak starts at your first finished payday'}</span><div class="dots">${dots}</div></div>
-      <button class="link small" data-act="sheet" data-sheet="goal" data-id="${g.id}">Edit this goal</button>
+      <button class="link small" data-act="sheet" data-sheet="goal" data-id="${g.id}">Edit goal or amount saved</button>
     </section>`;
   }
-  const others = active.filter((x) => x !== focus).map(({ g, saved, pct, m }) => `<button class="goal-row" data-act="focus" data-id="${g.id}">
+  const others = active.filter((x) => x !== focus).map(({ g, saved, pct, m }) => `<div class="row"><button class="goal-row" data-act="focus" data-id="${g.id}">
       ${ring(pct, 48, 6)}<span class="grow"><span class="gname">${esc(g.name)}</span><span class="hint">${n(rm(saved).slice(3))} of ${n(rm(g.target).slice(3))} · ${m === null ? 'no monthly amount' : 'full around ' + core.addMonths(now, m)}</span></span>
-    </button>`).join('');
+    </button><button class="link goal-edit" data-act="sheet" data-sheet="goal" data-id="${g.id}" aria-label="Edit ${esc(g.name)}">Edit</button></div>`).join('');
   const doneRows = done.map(({ g, saved }) => `<button class="done-row" data-act="sheet" data-sheet="goal" data-id="${g.id}"><b>${icon('check', 14)}</b><span class="grow">${esc(g.name)}</span>${n(rm(saved).slice(3))}</button>`).join('');
   return `${header('Goals', '', add)}${hero}
     ${others ? `<section class="goals">${others}</section>` : ''}
@@ -369,14 +370,38 @@ function sheetUpdate() {
   </form>`;
 }
 
+// Each balance feeding the goal gets its own field, so a typed amount always lands on one real balance.
+function savedFields(goal) {
+  const lines = goal ? core.goalLines(goal, S.data.lines) : [];
+  const accName = (l) => S.data.accounts.find((a) => a.id === l.account)?.name || 'no account';
+  const field = (label, key, value) => `<label>${label}<input class="num" inputmode="decimal" data-saved="${key}" value="${esc(value)}" placeholder="0"></label>`;
+  const overlap = 'If another balance already includes this money, lower that one in Update.';
+  if (!lines.length) {
+    return `${field('Already saved RM', 'new', '')}
+    ${S.data.accounts.length ? `<label>Kept in<select name="account">${S.data.accounts.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>` : ''}
+    <p class="hint">${goal ? 'An amount here adds a tabung' : 'Adds a tabung'} in ${S.data.accounts.length ? 'that account' : 'a new main account'}, and the amount counts in its total. ${overlap}</p>`;
+  }
+  if (lines.length === 1 && !lines[0].split?.length) {
+    return `${field('Already saved RM', lines[0].id, lines[0].amount)}
+    <p class="hint">This is the balance of ${esc(lines[0].name)} (${esc(accName(lines[0]))}). Changing it changes that account's total too. ${overlap}</p>`;
+  }
+  const shared = lines.filter((l) => l.split?.length);
+  return `<p>Already saved ${n(rm(core.goalSaved(goal, core.roleTotals(lines))))}</p>
+    ${lines.filter((l) => !shared.includes(l)).map((l) => field(`${esc(l.name)} (${esc(accName(l))}) RM`, l.id, l.amount)).join('')}
+    ${shared.map((l) => `<div class="label-row"><span class="muted small">${esc(l.name)} (${esc(accName(l))})</span>${n(rm(core.goalSaved(goal, core.roleTotals([l]))))}</div>`).join('')}
+    <p class="hint">The goal adds these balances up. Changing one changes its account's total too. ${overlap}${shared.length ? ' A balance with more than one job can only be changed in Update.' : ''}</p>`;
+}
+
 function sheetGoal(id) {
   const g = S.data.goals.find((x) => x.id === id) || { name: '', target: '', monthly: '' };
   return `${sheetBar(id ? 'Edit goal' : 'New goal', id ? 'Save' : 'Add', 'f-goal')}
-  <form id="f-goal" data-form="goal" data-id="${id || ''}" class="stack pad">
+  <form id="f-goal" data-form="goal" data-id="${id || ''}" class="stack pad sheet-scroll">
     <label>Name<input name="name" value="${esc(g.name)}" required></label>
     <div class="two"><label>Target RM<input class="num" name="target" inputmode="decimal" value="${esc(g.target)}" required></label>
     <label>Per month RM<input class="num" name="monthly" inputmode="decimal" value="${esc(g.monthly ?? '')}"></label></div>
-    ${id ? '' : '<p class="hint">Adds a matching tabung under your first account and a line in your payday plan.</p>'}
+    ${savedFields(id && g)}
+    ${id ? '' : '<p class="hint">A monthly amount also adds a line to your payday plan.</p>'}
+    <p class="error" role="alert"></p>
     ${id ? `<button type="button" class="link bad" data-act="delgoal" data-id="${id}">Delete goal</button>` : ''}
   </form>`;
 }
@@ -548,12 +573,26 @@ const FORM = {
   },
   async goal(f) {
     const id = f.dataset.id;
+    const saved = {}; // only the fields that changed, checked before anything is written
+    for (const el of f.querySelectorAll('[data-saved]')) {
+      if (el.value === el.defaultValue) continue;
+      const amount = core.parseAmount(el.value);
+      if (amount === null) {
+        f.querySelector('.error').textContent = 'Type the saved amount as a number, like 250 or 250.50.';
+        return el.focus();
+      }
+      saved[el.dataset.saved] = amount;
+    }
     const vals = { name: f.name.value.trim(), target: num(f.target.value), monthly: num(f.monthly.value) };
-    if (id) Object.assign(S.data.goals.find((g) => g.id === id), vals);
-    else {
-      const gid = uid();
-      S.data.goals.push({ id: gid, ...vals });
-      S.data.lines.push({ id: uid(), account: S.data.accounts[0].id, name: 'Tabung ' + vals.name, amount: 0, rest: 'goal:' + gid });
+    const goal = id ? S.data.goals.find((g) => g.id === id) : { id: uid() };
+    Object.assign(goal, vals);
+    for (const l of S.data.lines) if (l.id in saved) l.amount = saved[l.id];
+    if (!id || saved.new > 0) {
+      if (!S.data.accounts.length) S.data.accounts.push({ id: uid(), name: 'Main account', brand: 'other' });
+      S.data.lines.push({ id: uid(), account: f.account?.value || S.data.accounts[0].id, name: 'Tabung ' + vals.name, amount: saved.new || 0, rest: core.goalRole(goal) });
+    }
+    if (!id) {
+      S.data.goals.push(goal);
       if (vals.monthly) S.data.payday.items.push({ id: uid(), name: vals.name, dest: 'Tabung ' + vals.name, amount: vals.monthly, kind: 'goal' });
     }
     await save(); S.sheet = null; render();

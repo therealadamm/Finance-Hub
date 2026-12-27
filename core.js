@@ -31,6 +31,7 @@ export function summary(data) {
   const locked = t.locked || 0;
   return {
     t, cash, invested, locked,
+    planned: (t.spending || 0) + (t.setaside || 0), // tabung like sports/skincare count as planned spending
     netWorth: cash + invested + locked,
     free: (t.guiltfree || 0) + (t.buffer || 0),
     guiltfree: t.guiltfree || 0,
@@ -39,7 +40,21 @@ export function summary(data) {
 }
 
 export function goalSaved(goal, totals) {
-  return totals[goal.role || 'goal:' + goal.id] || 0;
+  return totals[goalRole(goal)] || 0;
+}
+
+export const goalRole = (goal) => goal.role || 'goal:' + goal.id;
+
+// Every balance that feeds a goal, including ones at 0.
+export function goalLines(goal, lines) {
+  return lines.filter((l) => splitLine(l).some(([role]) => role === goalRole(goal)));
+}
+
+// A typed amount as a number. Blank is 0; anything that isn't a plain amount is null.
+export function parseAmount(text) {
+  const s = String(text).replace(/^\s*RM/i, '').replace(/[,\s]/g, '');
+  if (s === '') return 0;
+  return /^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(s) ? Number(s) : null;
 }
 
 // Monthly money going to goals that still need filling.

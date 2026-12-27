@@ -22,6 +22,16 @@ Once a week I type in the balances my banking apps show, and FinanceHub answers 
 
 There's also a payday checklist where I tick off each transfer and can change an amount for one month, and a button that hides every balance.
 
+### Goal savings
+
+To enter money I've already saved, I open the Goals tab, tap **Edit** next to the goal and fill in **Already saved**. The big goal at the top has its own edit link, and finished goals open when tapped. New goals have the same field, plus a choice of which account holds the money.
+
+The amount is saved as a real balance in that account, so the goal, the account card and net worth all use the same number. If another balance already includes that money, lower that one in **Update** or it gets counted twice. When several balances feed one goal, each has its own field. A balance split between jobs can only be changed in **Update**.
+
+### Planned spending
+
+The "Where your cash sits" panel leaves out money marked as planned spending, and its total is only the pots it lists. That money still counts in the account cards, the Cash figure and net worth. In **Update** a balance can still be marked as planned spending.
+
 ## Where the data lives
 
 This repo holds code only.

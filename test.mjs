@@ -1,6 +1,6 @@
 // Run: node test.mjs   (made-up numbers, never real balances)
 import assert from 'node:assert/strict';
-import { splitLine, roleTotals, summary, verdict, payday, monthsToFill, nextMilestone } from './core.js';
+import { splitLine, roleTotals, summary, verdict, payday, monthsToFill, nextMilestone, goalSaved, goalLines, parseAmount } from './core.js';
 
 const lines = [
   { amount: 2100, split: [['emergency', 2000]], rest: 'buffer' },
@@ -43,5 +43,26 @@ assert.equal(monthsToFill({ target: 100 }, 0), null);
 assert.equal(nextMilestone({ target: 20000 }, 0), 5000);
 assert.equal(nextMilestone({ target: 20000 }, 5000), 10000);
 assert.equal(nextMilestone({ target: 20000 }, 19999), 20000);
+
+// Planned spending stays in cash and net worth; the home panel shows cash minus planned.
+const home = summary({ lines: [...lines, { amount: 70, rest: 'spending' }, { amount: 30, rest: 'setaside' }] });
+assert.equal(home.planned, 100);
+assert.equal(home.cash - home.planned, s.cash);
+assert.equal(home.netWorth, s.netWorth + 100);
+assert.equal(s.planned, 0);
+
+// Goal savings live on the balances that feed the goal.
+const trip = { id: 'trip', target: 500 };
+const fund = { id: 'fund', role: 'emergency', target: 9000 };
+const tabung = { id: 'x', amount: 0, rest: 'goal:trip' };
+assert.deepEqual(goalLines(trip, [...lines, tabung]), [tabung]); // found even at 0
+assert.deepEqual(goalLines(trip, lines), []);
+assert.equal(goalLines(fund, lines).length, 3); // splits count
+tabung.amount = parseAmount('650');
+assert.equal(goalSaved(trip, roleTotals([...lines, tabung])), 650);
+assert.equal(monthsToFill(trip, 650), 0); // over target is done
+assert.equal(summary({ lines: [...lines, tabung] }).netWorth, s.netWorth + 650);
+
+for (const [text, want] of [['', 0], ['0', 0], ['RM 1,250.50', 1250.5], ['.5', 0.5], ['-50', null], ['abc', null], ['1.2.3', null], ['1.000', null]]) assert.equal(parseAmount(text), want, text);
 
 console.log('all good');

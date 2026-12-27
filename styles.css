@@ -102,7 +102,8 @@ p { margin: 0; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .stack label, .two label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text2); }
 .stack input, .stack select, .two input { height: 48px; background: var(--raised); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 0 14px; font-size: 16px; color: var(--text); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.two input { width: 100%; }
 .pad { padding: 8px 20px 28px; }
 details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; list-style: none; }
 details summary::-webkit-details-marker { display: none; }
@@ -138,6 +139,7 @@ details .stack { margin-top: 8px; }
 .dots i.on { background: var(--gold); }
 .goal-row, .done-row { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 14px; cursor: pointer; }
 .goal-row:focus-visible, .done-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 6px; }
+.goal-edit { flex: none; min-width: 44px; text-align: right; }
 .done-row { min-height: 48px; border-top: 1px solid rgba(255,255,255,0.06); gap: 12px; }
 .done-row b { width: 24px; height: 24px; border-radius: 50%; background: var(--good); color: var(--bg); display: flex; align-items: center; justify-content: center; }
 .done-row .num { color: var(--text2); }
