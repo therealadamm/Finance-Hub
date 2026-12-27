@@ -1,5 +1,6 @@
 import * as core from './core.js';
 import * as vault from './vault.js';
+import * as city from './city.js';
 
 const { rm } = core;
 
@@ -15,14 +16,14 @@ const BRANDS = {
 };
 
 const ROLES = {
-  guiltfree: { label: 'Guilt-free', color: '#E3B55B' },
-  buffer: { label: 'Buffer', color: '#9C7A45' },
-  goals: { label: 'Goals', color: '#7C6A4A' },
-  spending: { label: 'Planned spending', color: '#6E7787' },
-  setaside: { label: 'Planned spending (tabung)', color: '#6E7787' },
-  idle: { label: 'No job yet', color: '#B07B6E' },
-  reserved: { label: 'Reserved to pay', color: '#566073' },
-  emergency: { label: 'Emergency fund', color: '#3A4250' },
+  guiltfree: { label: 'Guilt-free', color: '#D8B27A' },
+  buffer: { label: 'Buffer', color: '#A98B62' },
+  goals: { label: 'Goals', color: '#3F5B86' },
+  spending: { label: 'Planned spending', color: '#6B7078' },
+  setaside: { label: 'Planned spending (tabung)', color: '#6B7078' },
+  idle: { label: 'No job yet', color: '#8A5148' },
+  reserved: { label: 'Reserved to pay', color: '#6B7078' },
+  emergency: { label: 'Emergency fund', color: '#39424F' },
   invest: { label: 'Invested' },
   locked: { label: 'Locked' },
 };
@@ -59,7 +60,10 @@ const EMPTY = {
 };
 
 const S = { box: null, data: null, tab: 'home', open: -1, sheet: null, price: '', hide: localStorage.getItem('fh.hide') === '1', msg: '' };
+city.setMotion(localStorage.getItem('fh.still') !== '1');
+let shown = null; // the tab on screen, so a redraw keeps the scroll and only a real change plays the entrance
 const root = document.getElementById('app');
+const office = document.getElementById('office'); // the view outside, behind everything
 
 const save = () => vault.save(S.box, S.data);
 
@@ -69,8 +73,32 @@ function render() {
   if (!S.box) return vault.exists() ? renderLock() : renderSetup();
   const view = { home: viewHome, pay: viewPay, goals: viewGoals, afford: viewAfford }[S.tab]();
   root.className = S.hide ? 'hide' : '';
-  root.innerHTML = `<main class="scroll">${view}</main>${tabBar()}${S.sheet ? sheetHtml() : ''}`;
+  const fresh = shown !== S.tab, top = fresh ? 0 : root.querySelector('main')?.scrollTop || 0;
+  root.innerHTML = `<main class="scroll ${S.tab} ${fresh ? 'enter' : ''}">${view}</main>${tabBar()}${S.sheet ? sheetHtml() : ''}`;
+  const main = root.querySelector('main');
+  main.scrollTop = top;
+  shown = S.tab;
   if (S.tab === 'home') layoutStack();
+  const look = () => { office.style.transform = `translateY(${-main.scrollTop * 0.45}px)`; city.hidden(main.scrollTop > root.querySelector('.window').offsetHeight); };
+  main.addEventListener('scroll', look, { passive: true }); look();
+  city.show(office, scene(S.tab));
+  city.handle(root.querySelector('.turn'));
+}
+
+// The first three goals stand in the skyline as towers, lit as far as they are saved.
+const floorsOf = (pct) => Math.min(city.FLOORS, Math.floor((pct / 100) * city.FLOORS + 1e-9));
+function goalList() {
+  const { t } = core.summary(S.data);
+  const list = S.data.goals.map((g) => {
+    const saved = core.goalSaved(g, t);
+    return { g, saved, pct: g.target ? Math.min(100, (saved / g.target) * 100) : 0, m: core.monthsToFill(g, saved) };
+  });
+  const active = list.filter((x) => x.m !== 0), done = list.filter((x) => x.m === 0);
+  return { active, done, towers: [...active, ...done].slice(0, 3), focus: active.find((x) => x.g.id === S.focus) || active[0] };
+}
+function scene(tab) {
+  const { towers, focus } = goalList();
+  return { view: tab, focus: Math.max(0, towers.indexOf(focus)), goals: [0, 1, 2].map((i) => floorsOf(towers[i]?.pct || 0) / city.FLOORS) };
 }
 
 function renderSetup() {
@@ -103,13 +131,8 @@ function renderLock() {
   root.className = '';
   const bio = vault.bioOn();
   const pass = S.usePass || !bio;
-  root.innerHTML = `<main class="lock">
-    <div class="lock-glow"></div>
-    <div class="lock-brand ${pass ? 'small' : ''}">
-      <img src="icons/icon-192.png" alt="">
-      <h1>FinanceHub</h1>
-      ${pass ? '' : '<p>Locked · your balances stay on this phone</p>'}
-    </div>
+  shown = null;
+  root.innerHTML = `<main class="lock">${lift()}
     ${pass ? `<form data-form="unlock" class="lock-form">
         <label for="lock-p">Passphrase</label>
         <input id="lock-p" name="p" type="password" autocomplete="current-password" required>
@@ -118,14 +141,38 @@ function renderLock() {
         ${bio ? `<button type="button" class="link muted center-btn" data-act="usebio">${fingerprint(18)}Use fingerprint</button>` : ''}
       </form>`
     : `<div class="lock-touch">
-        <button class="fp-btn" data-act="bio" aria-label="Unlock with fingerprint">${fingerprint(44)}</button>
+        <button class="fp-btn" data-act="bio" aria-label="Unlock with fingerprint">${fingerprint(38)}</button>
         <p>Touch to unlock</p>
         <p class="error" role="alert">${esc(S.msg)}</p>
-      </div>
-      <button class="link lock-alt" data-act="usepass">Use passphrase instead</button>`}
+        <button class="link lock-alt" data-act="usepass">Use passphrase instead</button>
+      </div>`}
   </main>`;
+  if (S.data === null) { city.show(office, { view: 'lift', focus: 0, goals: [0, 0, 0] }); city.hidden(true); } // ready behind the doors, but not drawing
   if (pass) root.querySelector('#lock-p').focus();
   else if (autoBio && vault.isNative()) { autoBio = false; ACT.bio(); }
+}
+
+// The lift: one picture, drawn three times. The wall has a hole where the doors are, and each door is its own half.
+function lift() {
+  const layer = (name) => `<img class="${name}" src="art/lift.jpg" alt="" draggable="false">`;
+  return `<h1 class="unseen">FinanceHub</h1><div class="lift"><div class="mouth">${layer('leaf l')}${layer('leaf r')}</div>${layer('wallface')}</div><i class="shade"></i>`;
+}
+// Unlocked: the doors slide open and you walk out into the office.
+function arrive() {
+  const old = root.querySelector('.lock');
+  if (!old || !city.moving()) return render();
+  const ride = old.cloneNode(true);
+  ride.classList.add('ride'); ride.inert = true;
+  render();
+  document.body.append(ride);
+  // The office starts out small, standing in the doorway, and grows to full size as you walk up to it.
+  const door = ride.querySelector('.lift').getBoundingClientRect(), k = (door.width * 0.612) / root.clientWidth, top = door.top + door.height * 0.456;
+  for (const el of [office, root]) {
+    el.style.transformOrigin = '50% 0';
+    el.animate([{ transform: `translateY(${top}px) scale(${k})` }, { transform: 'none', offset: 0.25 }, { transform: 'none' }], { duration: 1150, delay: 860, fill: 'backwards', easing: 'cubic-bezier(0.6, 0, 0.5, 1)' });
+  }
+  requestAnimationFrame(() => requestAnimationFrame(() => ride.classList.add('go')));
+  setTimeout(() => ride.remove(), 2150);
 }
 
 function header(title, sub, actions = '') {
@@ -140,6 +187,24 @@ function updatedText() {
   return days >= 7 ? `<span class="warn">Updated ${label}. Time for this week's update</span>` : `Updated ${label}`;
 }
 
+// What stands along the far edge of the desk: records, a turntable and two basketballs. Tap them.
+function shelf() {
+  const tones = ['#D9D4CA', '#2B2F36', '#7C2F2A', '#8D9096', '#1C1E22', '#C8B89A', '#2F4058', '#54575D', '#E8E4DB', '#3A3430'];
+  let x = 14;
+  const spines = Array.from({ length: 27 }, (_, i) => { const w = 3 + ((i * 7) % 4) * 0.6, h = 60 - ((i * 5) % 3) * 1.2, at = x; x += w + 0.5; return `<g><rect x="${at.toFixed(1)}" y="${92 - h}" width="${w}" height="${h}" fill="${tones[(i * 7 + (i >> 2)) % 10]}"/><path d="M${(at + w / 2).toFixed(1)} ${100 - h}v${12 + (i * 11) % 22}" stroke="${(i * 7 + (i >> 2)) % 10 % 4 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.4)'}" stroke-width=".8"/></g>`; }).join('');
+  const ball = (cx, tilt) => `<g class="ball" data-act="bounce"><circle cx="${cx}" cy="66" r="30" fill="transparent"/><g class="hop"><circle cx="${cx}" cy="66" r="20" fill="url(#ball)"/><g transform="rotate(${tilt} ${cx} 66)" fill="none" stroke="#3A1B0E" stroke-width="1.300"><path d="M${cx - 20} 66h40M${cx} 46v40M${cx - 14} 52q11 14 0 28M${cx + 14} 52q-11 14 0 28"/></g><circle cx="${cx}" cy="66" r="20" fill="url(#shade)"/></g><path d="M${cx - 13} 92l3-8h20l3 8z" fill="#8F949B"/><path d="M${cx - 10} 84h20" stroke="#E6E9ED"/></g>`;
+  return `<svg class="shelf" viewBox="0 0 372 94" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs>
+    <radialGradient id="ball" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#EE9A56"/><stop offset=".5" stop-color="#BF6229"/><stop offset="1" stop-color="#5E2A12"/></radialGradient>
+    <radialGradient id="shade" cx=".4" cy=".3" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
+    <linearGradient id="deck" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6B4A30"/><stop offset="1" stop-color="#38251A"/></linearGradient>
+    <linearGradient id="fall" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient></defs>
+    ${spines}<rect x="14" y="32" width="${(x - 14).toFixed(1)}" height="60" fill="url(#fall)"/><path d="M12 92V58h2v34zM${x.toFixed(1)} 92V58h2v34z" fill="#C9CDD3"/>
+    <g data-act="record"><rect x="136" y="56" width="122" height="38" fill="transparent"/><path d="M142 76l8-12h94l8 12z" fill="#23252A"/><rect x="142" y="76" width="110" height="12" rx="1.500" fill="url(#deck)"/><path d="M142 76.500h110" stroke="#DDE1E6" stroke-width="1"/><path d="M150 88h10v4h-10zM234 88h10v4h-10z" fill="#17181B"/>
+      <g transform="translate(190 69) scale(1 .155)"><circle r="40" cy="9" fill="#9AA0A8"/><g class="disc ${S.quiet ? 'off' : ''}"><circle r="39" fill="#0C0D0F"/><circle r="33" fill="none" stroke="#2C2F35" stroke-width="2"/><circle r="26" fill="none" stroke="#2C2F35" stroke-width="2"/><path d="M0 0L-13 -36A38 38 0 0 1 13 -36zM0 0L13 36A38 38 0 0 1 -13 36z" fill="rgba(255,255,255,.17)"/><circle r="13" fill="#A33A2C"/><path d="M-9 0h7" stroke="#F0E3CF" stroke-width="5"/></g></g>
+      <g class="arm ${S.quiet ? 'off' : ''}"><path d="M240 70V60L211 65" fill="none" stroke="#E3E6EA" stroke-width="1.800" stroke-linejoin="round"/><path d="M213 63l-7 3 1 2 7-1z" fill="#C9CDD3"/></g><circle cx="240" cy="71" r="3.500" fill="#8F949B"/></g>
+    ${ball(292, -18)}${ball(342, 24)}</svg>`;
+}
+
 function viewHome() {
   const s = core.summary(S.data);
   const goalsTotal = Object.entries(s.t).filter(([r]) => r.startsWith('goal:')).reduce((a, [, v]) => a + v, 0);
@@ -149,13 +214,13 @@ function viewHome() {
     <button class="icon-btn" data-act="hide" aria-label="${S.hide ? 'Show balances' : 'Hide balances'}">${icon(S.hide ? 'eyeOff' : 'eye', 18)}</button>
     <button class="icon-btn" data-act="sheet" data-sheet="settings" aria-label="Settings">${icon('gear', 18)}</button>
     <button class="pill" data-act="sheet" data-sheet="update">${icon('plus', 16)}Update</button>`;
-  return `${header('FinanceHub', updatedText(), actions)}
+  return `<div class="window">${header('FinanceHub', updatedText(), actions)}
   <section class="hero">
     <p class="muted">Free to spend</p>
     <p class="big">${n(rm(s.free))}</p>
     <p class="muted small">Guilt-free ${n(rm(s.guiltfree).slice(3))} + buffer ${n(rm(s.buffer).slice(3))}</p>
-  </section>
-  <section>
+  </section>${shelf()}</div>
+  <div class="desk"><section>
     <div class="label-row"><h2>Accounts</h2><button class="link small" data-act="reorder">${S.reorder ? 'Done' : 'Reorder'}</button></div>
     ${S.reorder ? `<div class="reorder">${S.data.accounts.map((acc, i) => `<div class="reorder-row" style="background:${brandOf(acc).bg};color:${brandOf(acc).fg}">
         <span class="grow">${esc(acc.name)}</span>
@@ -165,8 +230,8 @@ function viewHome() {
   </section>
   <section class="panel">
     <div class="label-row"><h2>Where your cash sits</h2>${n(rm(s.cash - s.planned))}</div>
-    <div class="bar">${bar.map(([r, v]) => `<i style="flex:${v};background:${ROLES[r].color}"></i>`).join('')}</div>
-    ${bar.slice().reverse().map(([r, v]) => `<details class="legend-d"><summary class="legend"><b style="background:${ROLES[r].color}"></b><span class="grow">${ROLES[r].label}</span>${n(rm(v).slice(3))}</summary>
+    <div class="bar">${bar.map(([r, v]) => `<i class="cloth ${r}" style="flex:${v};background-color:${ROLES[r].color}"></i>`).join('')}</div>
+    ${bar.slice().reverse().map(([r, v]) => `<details class="legend-d"><summary class="legend"><b class="cloth ${r}" style="background-color:${ROLES[r].color}"></b><span class="grow">${ROLES[r].label}</span>${n(rm(v).slice(3))}</summary>
       <div class="sources">${sourcesFor(r).map(([name, acc, amt]) => `<div><span class="grow"><span>${esc(name)}</span><span class="hint">${esc(acc)}</span></span>${n(rm(amt).slice(3))}</div>`).join('')}</div></details>`).join('')}
     ${s.planned > 0 ? '<p class="hint">Money for planned spending is left out here. Your accounts and net worth still count it.</p>' : ''}
   </section>
@@ -177,7 +242,7 @@ function viewHome() {
       <div><span>Invested</span>${n(rm(s.invested).slice(3))}</div>
       <div><span>Locked</span>${n(rm(s.locked).slice(3))}</div>
     </div>
-  </section>`;
+  </section></div>`;
 }
 
 // A bank's name wins over the brand picked when adding it (e.g. "Ryt Bank" saved with the wrong brand).
@@ -222,6 +287,10 @@ function sourcesFor(pot) {
 const namesFor = (role) => S.data.lines.filter((l) => l.rest === role && l.amount > 0).map((l) => l.name.replace(/^Tabung /, '')).join(', ');
 const goalName = (id) => S.data.goals.find((g) => g.id === id)?.name || 'Goal';
 
+// Three ways to scribble; each line keeps its own.
+const INK = ['M4 27C9 12 15 5 17 9S9 31 13 29 25 14 28 17 23 28 27 27 36 15 38 18 34 28 39 26 47 17 49 20 48 28 54 24 66 19 74 21', 'M5 21C10 8 20 6 18 15S6 31 14 27 28 9 31 11 24 31 29 28 37 18 41 19 39 28 44 26 51 9 55 8 49 30 56 26 67 20 75 23', 'M4 24C12 20 20 7 23 8S13 32 19 29 30 17 33 18 30 27 34 27 42 16 45 17 43 28 48 27 57 21 58 14 50 22 57 26 69 22 76 18'];
+const signature = (id) => `<svg viewBox="0 0 80 36" aria-hidden="true"><path pathLength="1" d="${INK[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3]}"/></svg>`;
+
 function viewPay() {
   const { payday: plan, check } = S.data;
   const p = core.payday(plan, check);
@@ -238,42 +307,33 @@ function viewPay() {
     const val = p.amount(it);
     const changed = num(val) !== it.amount;
     return `<div class="pay-row">
-      <button class="tick ${done ? 'on' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Done: ${esc(it.name)}"><span>${icon('check', 14)}</span></button>
+      <button class="tick ${done ? 'on' : ''} ${it.id === S.signed ? 'signing' : ''}" data-act="tick" data-id="${it.id}" aria-pressed="${done}" aria-label="Done: ${esc(it.name)}">${done ? signature(it.id) : '<span>Sign</span>'}</button>
       <div class="grow"><span class="${done ? 'muted' : ''}">${esc(it.name)}</span></div>
       <input class="amt num ${changed ? 'changed' : ''}" inputmode="decimal" data-pay="${it.id}" value="${esc(val)}" aria-label="${esc(it.name)} amount">
     </div>`;
   };
   const rows = payGroups(plan.items).filter((g) => g.items.length).map((g) =>
     `<div class="pay-group"><div class="label-row"><h3>${esc(g.name)}</h3><span class="hint">${n(rm(g.items.reduce((s, it) => s + num(p.amount(it)), 0)).slice(3))}</span></div>${g.items.map(row).join('')}</div>`).join('');
-  return `${header('Payday', `${monthLabel(check.month)} · take-home ${n(rm(plan.income))}`, `<button class="pill" data-act="sheet" data-sheet="plan">Edit plan</button>`)}
-  <section class="panel">
-    <div class="label-row"><span class="muted">Left to assign</span><span class="hint">${p.done} of ${p.count} moved</span></div>
-    <p class="big ${p.left < 0 ? 'bad' : p.left > 0 ? 'gold' : ''}">${n(p.left < 0 ? 'Over by ' + rm(-p.left) : rm(p.left))}</p>
-    <div class="progress"><i style="width:${p.count ? (p.done / p.count) * 100 : 0}%"></i></div>
-    <p class="muted small">${note}</p>
+  return `<div class="window">${header('Payday', `${monthLabel(check.month)} · take-home ${n(rm(plan.income))}`, `<button class="pill" data-act="sheet" data-sheet="plan">Edit plan</button>`)}</div>
+  <div class="desk">
+  <section class="paper">
+    <div class="label-row"><span>Left to assign</span><span class="count">${p.done} of ${p.count} signed</span></div>
+    <p class="big ${p.left < 0 ? 'bad' : ''}">${n(p.left < 0 ? 'Over by ' + rm(-p.left) : rm(p.left))}</p>
+    <p class="note">${note}</p>
+    ${allDone ? `<span class="seal ${S.signed ? 'press' : ''}" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="${Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2, q = i % 2 ? 49 : 45.5; return `${i ? 'L' : 'M'}${(50 + Math.cos(a) * q).toFixed(1)} ${(50 + Math.sin(a) * q).toFixed(1)}`; }).join('')}Z"/><circle cx="50" cy="50" r="37"/><path class="tick-mark" d="M33 51l12 12 23-26"/></svg></span>` : ''}
+    ${rows || '<p class="note">No payday plan yet. Tap Edit plan.</p>'}
   </section>
   ${allDone ? `<div class="done-banner">Everything moved for ${monthLabel(check.month)}. Now tap Update on Overview so your pots match. <button class="link" data-act="newmonth">Start next month</button></div>` : ''}
-  <section>${rows || '<p class="muted">No payday plan yet. Tap Edit plan.</p>'}</section>
-  <button class="link" data-act="payreset">Reset to my usual plan</button>`;
+  <button class="link" data-act="payreset">Reset to my usual plan</button></div>`;
 }
 
-function ring(pct, size, stroke) {
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, arc = Math.max(pct > 0 ? 2 : 0, (c * pct) / 100);
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#252B35" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#E3B55B" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${arc} ${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
-}
+const strip = (pct) => `<span class="strip" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
 
 function viewGoals() {
-  const s = core.summary(S.data);
   const now = new Date();
-  const all = S.data.goals.map((g) => {
-    const saved = core.goalSaved(g, s.t);
-    return { g, saved, pct: g.target ? Math.min(100, (saved / g.target) * 100) : 0, m: core.monthsToFill(g, saved) };
-  });
-  const active = all.filter((x) => x.m !== 0);
-  const done = all.filter((x) => x.m === 0);
-  const focus = active.find((x) => x.g.id === S.focus) || active[0];
+  const { active, done, focus } = goalList();
   const add = `<button class="pill" data-act="sheet" data-sheet="goal">${icon('plus', 16)}Add goal</button>`;
-  if (!focus && !done.length) return `${header('Goals', '', add)}<p class="muted">No goals yet.</p>`;
+  if (!focus && !done.length) return `<div class="window">${header('Goals', '', add)}</div><div class="desk"><p class="muted">No goals yet.</p></div>`;
 
   let hero = '';
   if (focus) {
@@ -284,20 +344,20 @@ function viewGoals() {
     const streak = S.data.streak || 0;
     const dots = Array.from({ length: 12 }, (_, i) => `<i class="${i < streak ? 'on' : ''}"></i>`).join('');
     hero = `<section class="panel hero-goal">
-      <div class="ring-wrap">${ring(pct, 176, 14)}<div><span class="ring-pct num">${Math.floor(pct)}%</span><span class="hint">${esc(g.name)}</span></div></div>
-      <p class="muted center">${n(rm(saved))} saved · ${n(rm(g.target - saved))} to go<br>${when}</p>
+      <p>${n(rm(saved))} saved · ${n(rm(g.target - saved))} to go<br><span class="muted">${when}</span></p>
       <p class="milestone">Next milestone ${n(rm(next))}${paydays ? ` · about ${paydays} payday${paydays === 1 ? '' : 's'} away` : ''}</p>
       <div class="streak"><span class="hint">${streak ? `${streak} payday${streak === 1 ? '' : 's'} in a row` : 'Your streak starts at your first finished payday'}</span><div class="dots">${dots}</div></div>
       <button class="link small" data-act="sheet" data-sheet="goal" data-id="${g.id}">Edit goal or amount saved</button>
     </section>`;
   }
   const others = active.filter((x) => x !== focus).map(({ g, saved, pct, m }) => `<div class="row"><button class="goal-row" data-act="focus" data-id="${g.id}">
-      ${ring(pct, 48, 6)}<span class="grow"><span class="gname">${esc(g.name)}</span><span class="hint">${n(rm(saved).slice(3))} of ${n(rm(g.target).slice(3))} · ${m === null ? 'no monthly amount' : 'full around ' + core.addMonths(now, m)}</span></span>
+      <span class="grow"><span class="label-row"><span class="gname">${esc(g.name)}</span><span class="num muted">${Math.floor(pct)}%</span></span>${strip(pct)}<span class="hint">${n(rm(saved).slice(3))} of ${n(rm(g.target).slice(3))} · ${m === null ? 'no monthly amount' : 'full around ' + core.addMonths(now, m)}</span></span>
     </button><button class="link goal-edit" data-act="sheet" data-sheet="goal" data-id="${g.id}" aria-label="Edit ${esc(g.name)}">Edit</button></div>`).join('');
   const doneRows = done.map(({ g, saved }) => `<button class="done-row" data-act="sheet" data-sheet="goal" data-id="${g.id}"><b>${icon('check', 14)}</b><span class="grow">${esc(g.name)}</span>${n(rm(saved).slice(3))}</button>`).join('');
-  return `${header('Goals', '', add)}${hero}
+  const words = focus ? `<p class="muted">${esc(focus.g.name)}</p><p class="big num">${Math.floor(focus.pct)}%</p><p class="muted small">${floorsOf(focus.pct)} of ${city.FLOORS}<br>floors lit</p>` : '<p class="muted">Every goal is full</p><p class="big">100%</p>';
+  return `<div class="window tall"><div class="turn"></div>${header('Goals', '', add)}<section class="hero">${words}</section></div><div class="desk">${hero}
     ${others ? `<section class="goals">${others}</section>` : ''}
-    ${doneRows ? `<section><p class="hint">Done</p>${doneRows}</section>` : ''}`;
+    ${doneRows ? `<section><p class="hint">Done</p>${doneRows}</section>` : ''}</div>`;
 }
 
 function affordCtx() {
@@ -308,16 +368,17 @@ function affordCtx() {
 
 function verdictHtml() {
   const v = core.verdict(num(S.price), affordCtx());
-  return `<div class="label-row start"><b class="dot ${v.tone}"></b><span class="vtitle">${esc(v.title)}</span></div><p class="muted">${esc(v.body)}</p>`;
+  const stamp = { yes: 'Approved', warn: v.title.startsWith('Yes') ? 'Careful' : 'Wait', no: 'Declined' }[v.tone];
+  return `<span class="vtitle">${esc(v.title)}</span><p class="note">${esc(v.body)}</p>${stamp ? `<span class="stamp ${v.tone}" aria-hidden="true">${stamp}</span>` : ''}`;
 }
 
 function viewAfford() {
   const presets = [['Trip', 600], ['Shoes', 250], ['Laptop', 3500]];
-  return `${header('Can I afford this?')}
+  return `<div class="window low">${header('Can I afford this?')}</div><div class="desk">
   <label class="field">Price in RM<input class="price num" inputmode="decimal" data-input="price" value="${esc(S.price)}" placeholder="0"></label>
   <div class="chips">${presets.map(([l, v]) => `<button class="chip" data-act="preset" data-v="${v}">${l} ${v.toLocaleString('en-MY')}</button>`).join('')}</div>
-  <section class="panel verdict">${verdictHtml()}</section>
-  <p class="hint">Emergency fund, reserved money, goals, investments and KWSP are never counted here.</p>`;
+  <section class="paper verdict" aria-live="polite">${verdictHtml()}</section>
+  <p class="hint">Emergency fund, reserved money, goals, investments and KWSP are never counted here.</p></div>`;
 }
 
 function tabBar() {
@@ -383,6 +444,7 @@ function savedFields(goal) {
   }
   if (lines.length === 1 && !lines[0].split?.length) {
     return `${field('Already saved RM', lines[0].id, lines[0].amount)}
+    <label>Kept in<select name="keptin" data-line="${lines[0].id}">${accOptions(lines[0].account)}</select></label>
     <p class="hint">This is the balance of ${esc(lines[0].name)} (${esc(accName(lines[0]))}). Changing it changes that account's total too. ${overlap}</p>`;
   }
   const shared = lines.filter((l) => l.split?.length);
@@ -408,6 +470,8 @@ function sheetGoal(id) {
 
 
 const UNSET = '_none';
+// Only Maybank calls its pots tabung.
+const potName = (account, name) => (brandOf(S.data.accounts.find((a) => a.id === account)) === BRANDS.maybank ? 'Tabung ' + name : name);
 // Payday lines grouped by the account the money comes from, in card order; lines with no account come last.
 function payGroups(items) {
   const ids = [...S.data.accounts.map((acc) => acc.id), UNSET];
@@ -441,6 +505,7 @@ function sheetSettings() {
   return `${sheetBar('Settings', '')}
   <div class="stack pad">
     <button class="row-btn" data-act="lock">Lock now</button>
+    <button class="row-btn" data-act="motion">${localStorage.getItem('fh.still') === '1' ? 'Turn on motion' : 'Turn off motion'}</button>
     <button class="row-btn" data-act="biotoggle">${vault.bioOn() ? 'Turn off fingerprint unlock' : 'Turn on fingerprint unlock'}</button>
     <button class="row-btn" data-act="backup">Save an encrypted backup</button>
     <label class="row-btn file">Load a file from Claude<input type="file" accept=".json,application/json" data-input="import" hidden></label>
@@ -460,10 +525,11 @@ const ACT = {
   tab: (el) => { S.tab = el.dataset.tab; S.open = -1; render(); root.querySelector('main').scrollTop = 0; },
   card: (el) => { const i = +el.dataset.i; S.open = S.open === i ? -1 : i; root.querySelectorAll('.card').forEach((c, j) => c.setAttribute('aria-expanded', j === S.open)); layoutStack(); },
   hide: () => { S.hide = !S.hide; localStorage.setItem('fh.hide', S.hide ? '1' : '0'); render(); },
+  motion: () => { const still = localStorage.getItem('fh.still') !== '1'; localStorage.setItem('fh.still', still ? '1' : '0'); document.documentElement.classList.toggle('still', still); city.setMotion(!still); render(); },
   sheet: (el) => { S.msg = ''; S.sheet = [el.dataset.sheet, el.dataset.id]; render(); },
   close: () => { S.sheet = null; render(); },
   preset: (el) => { S.price = el.dataset.v; render(); },
-  tick: async (el) => { const d = S.data.check.done; d[el.dataset.id] = !d[el.dataset.id]; await save(); render(); },
+  tick: async (el) => { const d = S.data.check.done; d[el.dataset.id] = !d[el.dataset.id]; S.signed = d[el.dataset.id] ? el.dataset.id : null; await save(); render(); S.signed = null; },
   payreset: async () => { S.data.check.amounts = {}; await save(); render(); },
   focus: (el) => { S.focus = el.dataset.id; render(); },
   newmonth: async () => {
@@ -505,10 +571,12 @@ const ACT = {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
+  record: (el) => { S.quiet = !S.quiet; el.querySelectorAll('.disc, .arm').forEach((x) => x.classList.toggle('off', S.quiet)); },
+  bounce: (el) => { if (city.moving()) el.querySelector('.hop').animate([{ transform: 'translateY(0)', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'translateY(-46px)', easing: 'cubic-bezier(.6,0,.8,.3)' }, { transform: 'translateY(0)', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'translateY(-17px)', easing: 'cubic-bezier(.6,0,.8,.3)' }, { transform: 'translateY(0)' }], { duration: 950 }); },
   usepass: () => { S.usePass = true; S.msg = ''; render(); },
   usebio: () => { S.usePass = false; S.msg = ''; render(); },
   bio: async () => {
-    try { Object.assign(S, await vault.bioOpen()); S.msg = ''; render(); } catch (e) {
+    try { Object.assign(S, await vault.bioOpen()); S.msg = ''; arrive(); } catch (e) {
       // Show the real reason so it can be fixed; cancelling is not an error worth explaining.
       const why = String(e?.message || e?.code || e);
       fail(/cancel/i.test(why) ? '' : `Fingerprint didn't work (${why}). Use your passphrase, then turn fingerprint off and on again in Settings.`);
@@ -539,7 +607,7 @@ const FORM = {
   },
   async unlock(f) {
     try { Object.assign(S, await vault.open(f.p.value)); } catch { return fail('Not quite. Check for typos and try again'); }
-    S.msg = ''; render();
+    S.msg = ''; arrive();
   },
   async restore(f) {
     try {
@@ -587,9 +655,15 @@ const FORM = {
     const goal = id ? S.data.goals.find((g) => g.id === id) : { id: uid() };
     Object.assign(goal, vals);
     for (const l of S.data.lines) if (l.id in saved) l.amount = saved[l.id];
+    const moved = f.keptin && S.data.lines.find((l) => l.id === f.keptin.dataset.line);
+    if (moved && f.keptin.value !== moved.account && f.keptin.value !== UNSET) { // same money, different account
+      moved.account = f.keptin.value;
+      if (moved.name.startsWith('Tabung ')) moved.name = potName(moved.account, vals.name);
+    }
     if (!id || saved.new > 0) {
       if (!S.data.accounts.length) S.data.accounts.push({ id: uid(), name: 'Main account', brand: 'other' });
-      S.data.lines.push({ id: uid(), account: f.account?.value || S.data.accounts[0].id, name: 'Tabung ' + vals.name, amount: saved.new || 0, rest: core.goalRole(goal) });
+      const account = f.account?.value || S.data.accounts[0].id;
+      S.data.lines.push({ id: uid(), account, name: potName(account, vals.name), amount: saved.new || 0, rest: core.goalRole(goal) });
     }
     if (!id) {
       S.data.goals.push(goal);
@@ -641,7 +715,11 @@ root.addEventListener('submit', async (e) => {
 root.addEventListener('input', (e) => {
   if (e.target.dataset.input === 'price') {
     S.price = e.target.value;
-    root.querySelector('.verdict').innerHTML = verdictHtml();
+    // The stamp only comes down again when the answer changes, not on every digit.
+    const box = root.querySelector('.verdict'), was = box.querySelector('.stamp')?.textContent;
+    box.innerHTML = verdictHtml();
+    const now = box.querySelector('.stamp');
+    if (now && now.textContent === was) now.style.animation = 'none';
   }
 });
 
@@ -666,6 +744,7 @@ document.addEventListener('visibilitychange', () => {
   else if (S.box && Date.now() - hiddenAt > 60000) location.reload();
 });
 
+document.documentElement.classList.toggle('still', localStorage.getItem('fh.still') === '1');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && !vault.isNative()) navigator.serviceWorker.register('sw.js');
 render();

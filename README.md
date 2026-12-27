@@ -5,10 +5,11 @@
 <p align="center">A private overview of my money. It never connects to a bank and doesn't track transactions.</p>
 
 <p align="center">
-  <img src="screenshots/overview.png" width="170" alt="Overview with free-to-spend money and account cards">
-  <img src="screenshots/payday.png" width="170" alt="Payday checklist">
-  <img src="screenshots/goals.png" width="170" alt="Savings goal progress ring">
-  <img src="screenshots/afford.png" width="170" alt="Can I afford this? answer for a price">
+  <img src="screenshots/lock.png" width="150" alt="Lock screen: steel lift doors under a wood wall that says FinanceHub">
+  <img src="screenshots/overview.png" width="150" alt="Overview: free-to-spend money over a city at night, with account cards on the desk">
+  <img src="screenshots/payday.png" width="150" alt="Payday plan as a contract, signed line by line">
+  <img src="screenshots/goals.png" width="150" alt="A savings goal shown as a skyscraper with its lower floors lit">
+  <img src="screenshots/afford.png" width="150" alt="Can I afford this? A memo stamped with the answer">
 </p>
 
 <p align="center"><sub>Everything in these screenshots is made up.</sub></p>
@@ -20,11 +21,22 @@ Once a week I type in the balances my banking apps show, and FinanceHub answers 
 - Can I afford this? It checks a price against money that is free to spend (guilt-free plus buffer). The answer is yes, yes but it uses the buffer, not yet (with how many months), or make it a goal.
 - Am I on track? It shows each savings goal, how much goes into it a month and when it fills up.
 
-There's also a payday checklist where I tick off each transfer and can change an amount for one month, and a button that hides every balance.
+There's also a payday plan where I sign off each transfer and can change an amount for one month, and a button that hides every balance.
+
+### The look
+
+The app is a corner office at night, inspired by the world of legal dramas like Suits. You unlock a lift and walk out into the office, with the city in the window and a desk below it.
+
+- **Goals** are towers in that city. Each has 60 floors, and they light up as the goal fills. The first three goals get a tower.
+- **Payday** is a contract. Signing a line marks it as moved, and a seal appears when every line is signed.
+- **Afford** stamps its answer on a memo.
+- Tap the basketballs or the turntable on the desk. They do nothing useful.
+
+The city is 3D and drawn on the phone. It rests when nobody has touched the app for a while, and **Settings > Turn off motion** stops it completely. The app also follows the phone's own "remove animations" setting.
 
 ### Goal savings
 
-To enter money I've already saved, I open the Goals tab, tap **Edit** next to the goal and fill in **Already saved**. The big goal at the top has its own edit link, and finished goals open when tapped. New goals have the same field, plus a choice of which account holds the money.
+To enter money I've already saved, I open the Goals tab, tap **Edit** next to the goal and fill in **Already saved**. The big goal at the top has its own edit link, and finished goals open when tapped. **Kept in** says which account holds the money. Changing it moves the balance to that account without changing its amount.
 
 The amount is saved as a real balance in that account, so the goal, the account card and net worth all use the same number. If another balance already includes that money, lower that one in **Update** or it gets counted twice. When several balances feed one goal, each has its own field. A balance split between jobs can only be changed in **Update**.
 
@@ -95,6 +107,8 @@ To add a bank with its own card colours and logo, put the logo in `logos/` and a
 | `core.js` | Money logic: pot totals, the afford answer, goal dates, payday math |
 | `vault.js` | Encryption, storage and fingerprint unlock |
 | `app.js`, `styles.css` | Screens |
+| `city.js` | The 3D city, in plain WebGL. Drawing only, it never sees an amount |
+| `art/` | The lift picture and two typefaces (SIL Open Font License) |
 | `sw.js` | Offline caching of the app's own files (web version) |
 | `test.mjs` | Tests for `core.js`: `node test.mjs` |
 
