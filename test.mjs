@@ -1,6 +1,7 @@
 // Run: node test.mjs   (made-up numbers, never real balances)
 import assert from 'node:assert/strict';
 import { splitLine, roleTotals, summary, verdict, payday, monthsToFill, nextMilestone, goalSaved, goalLines, parseAmount } from './core.js';
+import { turn } from './swipe.js';
 
 const lines = [
   { amount: 2100, split: [['emergency', 2000]], rest: 'buffer' },
@@ -64,5 +65,11 @@ assert.equal(monthsToFill(trip, 650), 0); // over target is done
 assert.equal(summary({ lines: [...lines, tabung] }).netWorth, s.netWorth + 650);
 
 for (const [text, want] of [['', 0], ['0', 0], ['RM 1,250.50', 1250.5], ['.5', 0.5], ['-50', null], ['abc', null], ['1.2.3', null], ['1.000', null]]) assert.equal(parseAmount(text), want, text);
+
+assert.equal(turn(-120, 0, 390), 1); // a long drag left opens the next tab
+assert.equal(turn(120, 0, 390), -1);
+assert.equal(turn(-40, -0.6, 390), 1); // a quick flick is enough
+assert.equal(turn(-40, 0, 390), 0);
+assert.equal(turn(-60, 0.6, 390), 0); // pulled back before letting go
 
 console.log('all good');

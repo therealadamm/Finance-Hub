@@ -1,6 +1,7 @@
 import * as core from './core.js';
 import * as vault from './vault.js';
 import * as city from './city.js';
+import { swipe } from './swipe.js';
 
 const { rm } = core;
 
@@ -704,6 +705,10 @@ root.addEventListener('click', (e) => {
   if (el && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el); }
 });
 
+swipe({
+  page: 'main.scroll', skip: 'input:focus, .turn', still: () => document.documentElement.classList.contains('still'),
+  parts: () => { const main = root.querySelector('main.scroll'); main?.classList.remove('enter'); return main ? [main] : []; }, // the swipe is the entrance
+});
 root.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;

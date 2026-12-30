@@ -34,6 +34,10 @@ The app is a corner office at night, inspired by the world of legal dramas like 
 
 The city is 3D and drawn on the phone. It rests when nobody has touched the app for a while, and **Settings > Turn off motion** stops it completely. The app also follows the phone's own "remove animations" setting.
 
+### Getting around
+
+Swipe left or right to open the tab next to the one I'm on, or tap the tab. On Goals, dragging across the tower turns it, so swipe from anywhere below the window.
+
 ### Goal savings
 
 To enter money I've already saved, I open the Goals tab, tap **Edit** next to the goal and fill in **Already saved**. The big goal at the top has its own edit link, and finished goals open when tapped. **Kept in** says which account holds the money. Changing it moves the balance to that account without changing its amount.
@@ -108,8 +112,9 @@ To add a bank with its own card colours and logo, put the logo in `logos/` and a
 | `vault.js` | Encryption, storage and fingerprint unlock |
 | `app.js`, `styles.css` | Screens |
 | `city.js` | The 3D city, in plain WebGL. Drawing only, it never sees an amount |
+| `swipe.js` | Swiping between tabs |
 | `art/` | The lift picture and two typefaces (SIL Open Font License) |
 | `sw.js` | Offline caching of the app's own files (web version) |
-| `test.mjs` | Tests for `core.js`: `node test.mjs` |
+| `test.mjs` | Tests for `core.js` and the swipe: `node test.mjs` |
 
 The app is plain HTML, CSS and JavaScript. Capacitor wraps it into the APK.
