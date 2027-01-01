@@ -2,6 +2,8 @@ import * as core from './core.js';
 import * as vault from './vault.js';
 import * as city from './city.js';
 import { swipe } from './swipe.js';
+import { car3d } from './car3d.js';
+import { PICTURES, drawing, label } from './pictures.js';
 
 const { rm } = core;
 
@@ -34,7 +36,8 @@ const ICON = {
   home: 'M4 13h6V4H4zM14 20h6v-9h-6zM14 4h6v4h-6zM4 20h6v-3H4z',
   pay: 'M4 7h16v13H4zM4 11h16M8 3v4M16 3v4M9 15.5l2 2 4-4',
   goals: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
-  afford: 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0z',
+  car: 'M3 16v-4l2-1 2-5h10l2 5 2 1v4zM5 11h14M7 16v2M17 16v2M6.5 13.5h1M16.5 13.5h1',
+  want: 'M6 8h12l1 12H5zM9 8V7a3 3 0 0 1 6 0v1M12 12v3l2 1',
   eye: 'M2.5 12S6.5 5.5 12 5.5 21.5 12 21.5 12 17.5 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   eyeOff: 'M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-2.6 3.2M6.6 6.6C4.4 8.1 3 12 3 12s4 6 9 6c1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
@@ -60,8 +63,9 @@ const EMPTY = {
   lastUpdate: null,
 };
 
-const S = { box: null, data: null, tab: 'home', open: -1, sheet: null, price: '', hide: localStorage.getItem('fh.hide') === '1', msg: '' };
+const S = { box: null, data: null, tab: 'home', open: -1, sheet: null, hide: localStorage.getItem('fh.hide') === '1', msg: '' };
 city.setMotion(localStorage.getItem('fh.still') !== '1');
+let shownSheet = null;
 let shown = null; // the tab on screen, so a redraw keeps the scroll and only a real change plays the entrance
 const root = document.getElementById('app');
 const office = document.getElementById('office'); // the view outside, behind everything
@@ -72,14 +76,22 @@ const save = () => vault.save(S.box, S.data);
 
 function render() {
   if (!S.box) return vault.exists() ? renderLock() : renderSetup();
-  const view = { home: viewHome, pay: viewPay, goals: viewGoals, afford: viewAfford }[S.tab]();
+  const view = { home: viewHome, pay: viewPay, goals: viewGoals, car: viewCar, want: viewWants }[S.tab];
+  S.data.cars ??= [core.CARS[0], core.CARS[3]].map(newCar); // data saved before these tabs existed
+  S.data.drive ??= { sel: 0, km: 1200, toll: 150, rate: 2.9, flat: true };
+  S.data.wants ??= [];
   root.className = S.hide ? 'hide' : '';
   const fresh = shown !== S.tab, top = fresh ? 0 : root.querySelector('main')?.scrollTop || 0;
-  root.innerHTML = `<main class="scroll ${S.tab} ${fresh ? 'enter' : ''}">${view}</main>${tabBar()}${S.sheet ? sheetHtml() : ''}`;
+  const sheet = JSON.stringify(S.sheet), same = S.sheet && sheet === shownSheet, down = same ? root.querySelector('.sheet-scroll')?.scrollTop : 0; // a redraw keeps an open sheet where it was
+  shownSheet = sheet;
+  root.innerHTML = `<main class="scroll ${S.tab} ${fresh ? 'enter' : ''}">${view()}</main>${tabBar()}${S.sheet ? sheetHtml() : ''}`;
   const main = root.querySelector('main');
+  if (same) { root.querySelector('.sheet').style.animation = root.querySelector('.scrim').style.animation = 'none'; const body = root.querySelector('.sheet-scroll'); if (body) body.scrollTop = down; }
+  if (S.tab === 'car') paintCar();
   main.scrollTop = top;
   shown = S.tab;
   if (S.tab === 'home') layoutStack();
+  if (!root.querySelector('.window')) return city.hidden(true); // Car and Wants have their own rooms
   const look = () => { office.style.transform = `translateY(${-main.scrollTop * 0.45}px)`; city.hidden(main.scrollTop > root.querySelector('.window').offsetHeight); };
   main.addEventListener('scroll', look, { passive: true }); look();
   city.show(office, scene(S.tab));
@@ -361,29 +373,97 @@ function viewGoals() {
     ${doneRows ? `<section><p class="hint">Done</p>${doneRows}</section>` : ''}</div>`;
 }
 
-function affordCtx() {
-  const s = core.summary(S.data);
-  const refill = S.data.payday.items.filter((i) => i.kind === 'guiltfree').reduce((a, i) => a + i.amount, 0);
-  return { guiltfree: s.guiltfree, buffer: s.buffer, refill, pace: core.goalPace(S.data) };
+// ---------- car ----------
+
+const carGoal = () => S.data.goals.find((g) => /\b(car|kereta)\b/i.test(g.name));
+const newCar = (c) => ({ ...c, years: 5, dep: Math.min(carGoal()?.target || c.price * 0.2, c.price) });
+const theCar = () => S.data.cars[S.data.drive.sel] || S.data.cars[0];
+const pay = () => S.what?.pay ?? S.data.payday.income; // S.what: numbers being tried, never saved
+const bills = () => S.what?.bills ?? core.billsTotal(S.data.payday.items);
+const money = (v) => Math.round(v).toLocaleString('en-MY');
+const costOf = (c) => core.carCost(c, S.data.drive, pay(), bills());
+const seg = (act, options, now) => options.map(([v, text, small]) => `<button type="button" data-act="${act}" data-v="${v}" class="${v === now ? 'on' : ''}" aria-pressed="${v === now}">${text}${small ? `<small>${small}</small>` : ''}</button>`).join('');
+
+// The boxes stay put and paintCar() fills the rest in, so typing and dragging are never interrupted.
+function viewCar() {
+  const box = (id, text, mode = 'numeric', cls = '') => `<div class="label-row mid"><label for="${id}">${text}</label><input class="box ${cls}" id="${id}" data-car="${id}" inputmode="${mode}"></div>`;
+  return `<div class="bay"><div class="bay-head"><div><h1 id="cname"></h1><p class="sub" id="cprice"></p></div><button class="pill" data-act="sheet" data-sheet="car">Edit car</button></div>
+    <div id="stage"></div><div id="photo"></div><p class="stand" id="stand">Stand-in, not the real car</p>
+    <label class="pill photopill"><span id="photobtn"></span><input type="file" accept="image/*" data-input="carphoto" hidden></label></div>
+  <div class="desk">
+    <div class="side" id="cars"></div>
+    <section class="paper" id="verdict" aria-live="polite"></section>
+    <section class="sec" id="split"></section>
+    <section class="panel fold"><details><summary><span class="grow"><b id="plantitle"></b><span class="small muted" id="plansum"></span></span><span class="gold">Change</span></summary>
+      <h3>Try a future salary</h3>${box('wpay', 'Pay a month, RM', 'numeric', 'num')}${box('wbills', 'Bills a month, RM', 'numeric', 'num')}
+      <button class="link" data-act="payreal" id="payreal">Back to my Payday plan</button>
+      <div id="planlines"><h3>What counts as a bill</h3><p class="hint">These are your Payday lines. Tick the ones you have to pay every month. Untick one that stops when you have a car.</p><div id="planrows"></div></div></details></section>
+    <section class="sec">${box('dep', '<h2>Down payment</h2>')}<input type="range" id="depr" data-car="depr" min="0" step="100" aria-label="Down payment"><div class="chips" id="depchips"></div></section>
+    <section class="sec"><h2>Loan length</h2><div class="seg four" id="years"></div></section>
+    <section class="sec">${box('rate', '<h2>Interest rate, % a year</h2>', 'decimal')}<div class="seg" id="flat"></div><p class="hint">Ask the bank which one it is quoting. 2.9% flat is about 5.5% effective.</p></section>
+    <section class="sec"><h2>Two things only you know</h2>${box('km', 'Distance a month, km')}${box('toll', 'Tolls and parking a month, RM')}</section>
+    <section class="sec"><h2>What's in the monthly cost</h2><div class="rows" id="rows"></div></section>
+  </div>`;
 }
 
-function verdictHtml() {
-  const v = core.verdict(num(S.price), affordCtx());
-  const stamp = { yes: 'Approved', warn: v.title.startsWith('Yes') ? 'Careful' : 'Wait', no: 'Declined' }[v.tone];
-  return `<span class="vtitle">${esc(v.title)}</span><p class="note">${esc(v.body)}</p>${stamp ? `<span class="stamp ${v.tone}" aria-hidden="true">${stamp}</span>` : ''}`;
+let stamped = '';
+function paintCar() {
+  const $ = (id) => document.getElementById(id), put = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  const c = theCar(), d = S.data.drive, t = costOf(c), income = pay(), due = bills(), items = S.data.payday.items, goal = carGoal();
+  $('cname').textContent = c.name; $('cprice').textContent = rm(c.price) + ' before insurance';
+  $('photo').innerHTML = c.photo ? `<img src="${esc(c.photo)}" alt="${esc(c.name)}">` : '';
+  $('photobtn').textContent = c.photo ? 'Change photo' : 'Add the real photo'; $('stand').hidden = $('stage').hidden = !!c.photo;
+  if (!c.photo) car3d.show($('stage'), c.shape, city.moving());
+  $('cars').innerHTML = S.data.cars.map((x, i) => `<button class="chip two-line ${x === c ? 'on' : ''}" data-act="pickcar" data-v="${i}" aria-pressed="${x === c}">${esc(x.name)}<small>${rm(costOf(x).total)} a month</small></button>`).join('') + '<button class="chip two-line" data-act="sheet" data-sheet="newcar">Add a car</button>';
+
+  const stamp = !income ? '' : t.fits ? 'Approved' : 'Wait', gap = n(rm(Math.abs(t.budget - t.total)));
+  const say = !income ? 'Add your take-home pay in Payday, or try a salary below.' : t.fits ? `It's ${gap} a month under your car budget.`
+    : `It's ${gap} a month over your car budget. It fits ${t.needDown === null ? '' : `with <b>${rm(t.needDown)}</b> down, or `}once your pay is <b>${n(rm(t.needPay))}</b>.`;
+  $('verdict').innerHTML = `<span class="note">Total cost of this car (TCO)</span><p class="big">${rm(t.total)}<small> a month</small></p>
+    <div class="versus"><span>Your car budget</span><strong>${n(rm(Math.max(0, t.budget)))} a month</strong></div>
+    <span class="vtitle">${!income ? 'How much do you earn?' : t.fits ? 'Yes, you can afford it' : 'Not yet'}</span><p class="note">${say}</p>${stamp ? `<span class="stamp flow ${t.fits ? 'yes' : 'warn'}" ${stamp === stamped ? 'style="animation:none"' : ''} aria-hidden="true">${stamp}</span>` : ''}`;
+  stamped = stamp;
+
+  const w = (v) => Math.max(0, Math.min(100, income ? (v / income) * 100 : 0)), kept = items.reduce((a, it) => a + (core.isBill(it) ? 0 : it.amount), 0), saving = goal && items.find((it) => it.kind === 'goal' && it.name === goal.name);
+  $('split').hidden = !income;
+  $('split').innerHTML = `<h2>If you buy it, payday looks like this</h2><div class="split" aria-hidden="true"><i style="width:${w(due)}%"></i><i style="width:${Math.min(w(t.total), 100 - w(due))}%"></i><i></i><u></u></div>
+    <div class="rows keyed"><div><span><i></i>Bills</span>${n(rm(due))}</div><div><span><i></i>This car</span><span>${rm(t.total)}</span></div><div><span><i></i>Left for savings and guilt-free</span><span class="${t.left < 0 ? 'bad' : ''}">${n((t.left < 0 ? '-' : '') + rm(Math.abs(t.left)))}</span>
+      ${S.what || !kept ? '' : `<small>You put ${n(rm(kept))} there today.${saving ? ` ${n(rm(saving.amount))} of it is for ${esc(saving.name)}, which stops once you have the car.` : ''}</small>`}</div></div>
+    <p class="hint">The line marks 60% of pay. Keep bills and the car left of it, and 40% stays yours to save and enjoy.</p>`;
+
+  $('plantitle').textContent = S.what ? 'Trying other numbers' : 'From your Payday plan'; $('plansum').innerHTML = `Pay ${n(rm(income))}, bills ${n(rm(due))}`;
+  put('wpay', money(income)); put('wbills', money(due));
+  $('payreal').hidden = !S.what; $('planlines').hidden = !!S.what;
+  $('planrows').innerHTML = items.map((it) => `<button class="tickrow" role="checkbox" aria-checked="${core.isBill(it)}" data-act="bill" data-id="${esc(it.id)}"><i>${icon('check', 16)}</i><span>${esc(it.name)}</span>${n(rm(it.amount))}</button>`).join('') || '<p class="hint">Your Payday plan has no lines yet.</p>';
+
+  put('dep', money(c.dep)); $('depr').max = c.price; $('depr').value = c.dep; $('depr').style.setProperty('--p', (c.dep / c.price) * 100 + '%');
+  $('depchips').innerHTML = [['10%', c.price * 0.1], ['20%', c.price * 0.2], ...(goal ? [[`${esc(goal.name)} goal ${money(goal.target)}`, Math.min(goal.target, c.price)]] : [])].map(([text, v]) => `<button class="chip ${Math.abs(v - c.dep) < 1 ? 'on' : ''}" data-act="dep" data-v="${Math.round(v)}">${text}</button>`).join('');
+  $('years').innerHTML = seg('years', [3, 5, 7, 9].map((y) => [y, `${y} years`, `${money(core.instalment(c.price - c.dep, d, y))}/mo`]), c.years);
+  put('rate', d.rate); $('flat').innerHTML = seg('flat', [[1, 'Flat'], [0, 'Effective']], +d.flat);
+  put('km', money(d.km)); put('toll', money(d.toll));
+  const p = t.parts, rows = [['Loan instalment', p.loan, `Stops after ${c.years} years`], ['Petrol', p.petrol, `${money(d.km)} km on subsidised RON95`], ['Insurance and road tax', p.insurance, `About ${rm(c.ins + c.tax)} a year, less as your no-claim discount grows`], ['Service', p.service, `About ${rm(c.service)} a year`], ['Tyres and repairs', p.wear, `About ${rm(c.wear)} a year, more as the car gets old`], ['Tolls and parking', p.toll, '']];
+  const top = Math.max(1, ...rows.map((x) => x[1]));
+  $('rows').innerHTML = rows.map(([a, v, s]) => `<div><span>${a}</span><span>${rm(v)}</span><i class="len" style="width:${(v / top) * 100}%"></i>${s ? `<small>${s}</small>` : ''}</div>`).join('') + `<div class="strong"><span>Every month</span><span>${rm(t.total)}</span></div>`;
 }
 
-function viewAfford() {
-  const presets = [['Trip', 600], ['Shoes', 250], ['Laptop', 3500]];
-  return `<div class="window low">${header('Can I afford this?')}</div><div class="desk">
-  <label class="field">Price in RM<input class="price num" inputmode="decimal" data-input="price" value="${esc(S.price)}" placeholder="0"></label>
-  <div class="chips">${presets.map(([l, v]) => `<button class="chip" data-act="preset" data-v="${v}">${l} ${v.toLocaleString('en-MY')}</button>`).join('')}</div>
-  <section class="paper verdict" aria-live="polite">${verdictHtml()}</section>
-  <p class="hint">Emergency fund, reserved money, goals, investments and KWSP are never counted here.</p></div>`;
+// ---------- wants ----------
+
+const picture = (w) => (w.photo ? `<img src="${esc(w.photo)}" alt="">` : drawing(w.pic));
+const shelves = (list, lit) => `<div class="shelves">${list.map((w) => { const d = core.daysLeft(w); return `<button class="thing ${lit ? 'lit' : ''}" data-act="sheet" data-sheet="item" data-id="${esc(w.id)}"><span class="obj">${picture(w)}</span><span class="tag"><b>${esc(w.name)}</b>${w.price ? rm(w.price) : 'No price yet'}${d ? `<em>${d} day${d === 1 ? '' : 's'} left</em>` : ''}</span></button>`; }).join('')}${'<span class="thing"><span class="obj"></span></span>'.repeat((3 - (list.length % 3)) % 3)}</div>`;
+
+function viewWants() {
+  const by = (st) => S.data.wants.filter((w) => w.st === st), sum = (list) => rm(list.reduce((a, w) => a + (w.price || 0), 0));
+  const cool = by('cool'), ready = cool.filter((w) => !core.daysLeft(w)), wait = cool.filter((w) => core.daysLeft(w)), yes = by('yes'), later = by('later'), no = by('no'), got = by('bought'), open = [...cool, ...yes, ...later];
+  const part = (title, list, lit) => (list.length ? `<section><h2>${title}</h2>${shelves(list, lit)}</section>` : '');
+  const fold = (title, list, note) => (list.length ? `<details class="wfold"><summary><span class="grow"><b>${title}</b><span class="small">${note}</span></span><span class="gold">${list.length}</span></summary>${shelves(list)}</details>` : '');
+  return `<header class="whead"><div><h1>Want to buy</h1><p class="sub">${open.length} thing${open.length === 1 ? '' : 's'}, ${sum(open)}</p></div><button class="pill" data-act="sheet" data-sheet="want">${icon('plus', 16)}Add item</button></header>
+    ${part('Ready to decide', ready, true)}${part('Buying', yes, true)}${part('Cooling off', wait)}${part('Not needed yet', later)}
+    ${open.length ? '' : '<p class="wempty">The shelf is empty. Next time you\'re about to buy something, put it here first and let it wait.</p>'}
+    ${fold('Said no', no, `${sum(no)} not spent`)}${fold('Bought', got, sum(got))}`;
 }
 
 function tabBar() {
-  const tabs = [['home', 'Overview'], ['pay', 'Payday'], ['goals', 'Goals'], ['afford', 'Afford']];
+  const tabs = [['home', 'Overview'], ['pay', 'Payday'], ['goals', 'Goals'], ['car', 'Car'], ['want', 'Wants']];
   return `<nav class="tabbar">${tabs.map(([id, label]) =>
     `<button data-act="tab" data-tab="${id}" class="${S.tab === id ? 'on' : ''}" aria-current="${S.tab === id ? 'page' : 'false'}">${icon(id, 22)}<span>${label}</span></button>`).join('')}</nav>`;
 }
@@ -397,6 +477,7 @@ function sheetHtml() {
   const [kind, id] = S.sheet;
   const body = {
     update: sheetUpdate, settings: sheetSettings, goal: () => sheetGoal(id), plan: sheetPlan,
+    car: sheetCar, newcar: sheetNewCar, item: () => sheetItem(id), want: () => sheetWant(id),
   }[kind]();
   return `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
 }
@@ -520,6 +601,69 @@ function sheetSettings() {
   </div>`;
 }
 
+const field = (name, text, value, hint = '') => `<label class="line"><span>${text}${hint ? `<span class="hint">${hint}</span>` : ''}</span><input inputmode="decimal" name="${name}" value="${esc(value)}"></label>`;
+const radios = (name, options, now) => options.map(([v, text]) => `<label class="chip radio"><input type="radio" name="${name}" value="${v}" ${v === now ? 'checked' : ''}>${text}</label>`).join('');
+
+function sheetNewCar() {
+  return `${sheetBar('Add a car', 'Add', 'f-newcar')}<form id="f-newcar" data-form="newcar" class="sheet-scroll">
+    ${core.CARS.map((c, i) => (S.data.cars.some((x) => x.name === c.name) ? '' : `<button type="button" class="line pickline" data-act="knowncar" data-v="${i}"><span>${esc(c.name)}<span class="hint">${rm(c.price)}</span></span><span class="gold">Add</span></button>`)).join('')}
+    <h3>A car that isn't listed</h3>
+    <div class="stack"><label>Car and model<input name="name" placeholder="Honda City 1.5 V" autocomplete="off"></label></div>${field('price', 'Price, RM', '')}
+    <div class="chips">${radios('size', [['small', 'Small car'], ['sedan', 'Sedan'], ['suv', 'SUV']], 'sedan')}</div>
+    <p class="hint">That's all it needs. The running costs are estimated from the price and size.</p><p class="error" role="alert"></p></form>`;
+}
+function sheetCar() {
+  const c = theCar();
+  return `${sheetBar('Edit car', 'Save', 'f-car')}<form id="f-car" data-form="car" class="sheet-scroll">
+    <div class="stack"><label>Car and model<input name="name" value="${esc(c.name)}" autocomplete="off"></label></div>${field('price', 'Price, RM', c.price)}
+    <h3>Got a real quote?</h3><p class="hint">You can leave these alone. Change one when a dealer or insurer gives you the real number.</p>
+    ${field('ins', 'Insurance a year, RM', c.ins)}${field('service', 'Service a year, RM', c.service)}${field('wear', 'Tyres and repairs a year, RM', c.wear)}${field('tax', 'Road tax a year, RM', c.tax)}${field('use', 'Petrol, litres per 100 km', c.use)}
+    <p class="error" role="alert"></p>
+    ${c.photo ? '<button type="button" class="link bad" data-act="nophoto">Remove photo</button>' : ''}${S.data.cars.length > 1 ? '<button type="button" class="link bad" data-act="delcar">Remove this car</button>' : ''}</form>`;
+}
+
+function sheetItem(id) {
+  const w = S.data.wants.find((x) => x.id === id), s = core.summary(S.data), refill = S.data.payday.items.filter((i) => i.kind === 'guiltfree').reduce((a, i) => a + i.amount, 0);
+  const a = core.wantAnswer(w, { guiltfree: s.guiltfree, refill }), waiting = a.is === 'wait', m = w.price && refill ? w.price / refill : 0;
+  const [tone, stamp, text] = {
+    wait: ['warn', 'Wait', `Decide on ${new Date(w.from + w.wait * 864e5).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })}. You don't have to think about it until then.`],
+    ask: ['', '', 'Answer both and you\'ll get a yes or no.'],
+    price: ['', '', 'You need it. Add the price to see if you can pay for it.'],
+    no: ['no', 'No', 'You wouldn\'t use it enough to pay for it.'],
+    later: ['warn', 'Not yet', 'What you have still works. Look again when it doesn\'t.'],
+    yes: ['yes', 'Yes', `You need it, you'd use it, and guilt-free covers it. ${n(rm(a.stays || 0))} stays.`],
+    save: ['warn', 'Save first', `You need it and you'd use it. ${a.months ? `Guilt-free covers it in about ${a.months} month${a.months === 1 ? '' : 's'}.` : 'Guilt-free can\'t cover it, and Payday adds nothing to it.'}`],
+  }[a.is];
+  const ask = (k, q, yes, no) => `<div class="ask"><p>${q}</p><div class="seg">${[[1, yes], [0, no]].map(([v, l]) => `<button data-act="ask" data-id="${esc(id)}" data-k="${k}" data-v="${v}" class="${w[k] === v ? 'on' : ''}" aria-pressed="${w[k] === v}">${l}</button>`).join('')}</div></div>`;
+  return `<div class="grabber"></div><div class="sheet-bar"><button class="link muted" data-act="close">Close</button><button class="link strong" data-act="sheet" data-sheet="want" data-id="${esc(id)}">Edit</button></div>
+  <div class="sheet-scroll item"><div class="plinth"><span class="obj">${picture(w)}</span></div>
+    <div><p class="vtitle">${esc(w.name)}</p><p class="muted">${w.price ? rm(w.price) : 'No price yet'}${m ? `, ${m < 0.95 ? 'under a month' : `${m.toFixed(1).replace('.0', '')} month${m < 1.05 ? '' : 's'}`} of guilt-free` : ''}</p>${w.why ? `<p class="hint">You wrote: ${esc(w.why)}</p>` : ''}</div>
+    ${w.st === 'bought' ? '' : `${waiting ? '' : ask('have', 'Do you already have something that does this job?', 'Yes, it works', 'No') + ask('use', 'Would you use it every week?', 'Yes', 'No')}
+    <section class="paper answer" aria-live="polite"><p>${text}</p>${stamp ? `<span class="stamp flow ${tone}">${stamp}</span>` : ''}</section>`}
+    <div class="ask"><p>Your call</p><div class="seg four">${[['yes', 'Buy'], ['later', 'Not yet'], ['no', 'No'], ['bought', 'Bought']].map(([v, l]) => `<button data-act="call" data-id="${esc(id)}" data-v="${v}" class="${w.st === v ? 'on' : ''}" aria-pressed="${w.st === v}" ${waiting && (v === 'yes' || v === 'bought') ? 'disabled' : ''}>${l}</button>`).join('')}</div>${waiting ? '<p class="hint">Buying opens when the wait ends.</p>' : ''}</div></div>`;
+}
+
+function sheetWant(id) {
+  const w = S.data.wants.find((x) => x.id === id) || { name: '', price: '', why: '', wait: 14, st: 'cool' };
+  S.draft = { photo: w.photo, picked: !!w.pic, waited: !!id };
+  return `${sheetBar(id ? 'Edit item' : 'Add item', id ? 'Save' : 'Add', 'f-want')}<form id="f-want" data-form="want" data-id="${esc(id || '')}" class="sheet-scroll">
+    <div class="stack"><label>What is it?<input name="name" data-input="wname" value="${esc(w.name)}" placeholder="Running shoes" autocomplete="off"></label></div>${field('price', 'Price, RM', w.price || '', 'You can add it later')}
+    <div class="picrow"><span class="obj" id="preview">${picture({ pic: 'parcel', ...w })}</span><div><p>The picture follows the name</p><label class="link file">Use my own photo<input type="file" accept="image/*" data-input="wphoto" hidden></label></div></div>
+    <details><summary class="gold">Pick another picture</summary><div class="picgrid">${PICTURES.map((p) => `<label title="${label(p)}"><input type="radio" name="pic" value="${p}" aria-label="${label(p)}" ${p === (w.pic || 'parcel') ? 'checked' : ''}>${drawing(p)}</label>`).join('')}</div></details>
+    <div class="stack"><label>Why do you want it?<input name="why" value="${esc(w.why)}" placeholder="Shown again when the wait ends" autocomplete="off"></label></div>
+    ${w.st === 'cool' ? `<h3>How long to wait</h3><div class="chips">${radios('wait', [[3, '3 days'], [7, '1 week'], [14, '2 weeks'], [30, '30 days']], w.wait)}</div><p class="hint">Suggested from the price: 3 days under RM 100, 2 weeks under RM 500, 30 days above that.</p>` : ''}
+    <p class="error" role="alert"></p>${id ? `<button type="button" class="link bad" data-act="delwant" data-id="${esc(id)}">Delete this item</button>` : ''}</form>`;
+}
+
+// A photo is kept inside the encrypted data, so it is made small first.
+async function shrink(file, width, square) {
+  const b = await createImageBitmap(file), c = document.createElement('canvas'), side = Math.min(b.width, b.height);
+  const [x, y, w, h] = square ? [(b.width - side) / 2, (b.height - side) / 2, side, side] : [0, 0, b.width, b.height];
+  c.width = Math.min(width, w); c.height = Math.round((h * c.width) / w);
+  c.getContext('2d').drawImage(b, x, y, w, h, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+
 // ---------- actions ----------
 
 const ACT = {
@@ -529,7 +673,26 @@ const ACT = {
   motion: () => { const still = localStorage.getItem('fh.still') !== '1'; localStorage.setItem('fh.still', still ? '1' : '0'); document.documentElement.classList.toggle('still', still); city.setMotion(!still); render(); },
   sheet: (el) => { S.msg = ''; S.sheet = [el.dataset.sheet, el.dataset.id]; render(); },
   close: () => { S.sheet = null; render(); },
-  preset: (el) => { S.price = el.dataset.v; render(); },
+  pickcar: (el) => { S.data.drive.sel = +el.dataset.v; paintCar(); save(); },
+  dep: (el) => { theCar().dep = +el.dataset.v; paintCar(); save(); },
+  years: (el) => { theCar().years = +el.dataset.v; paintCar(); save(); },
+  flat: (el) => { S.data.drive.flat = el.dataset.v === '1'; paintCar(); save(); },
+  bill: (el) => { const it = S.data.payday.items.find((x) => x.id === el.dataset.id); it.bill = !core.isBill(it); paintCar(); save(); },
+  payreal: () => { S.what = null; paintCar(); },
+  knowncar: async (el) => { S.data.drive.sel = S.data.cars.push(newCar(core.CARS[+el.dataset.v])) - 1; await save(); S.sheet = null; render(); },
+  nophoto: async () => { delete theCar().photo; await save(); S.sheet = null; render(); },
+  delcar: async () => {
+    if (!confirm(`Remove ${theCar().name}?`)) return;
+    S.data.cars = S.data.cars.filter((c) => c !== theCar()); S.data.drive.sel = 0;
+    await save(); S.sheet = null; render();
+  },
+  ask: async (el) => { S.data.wants.find((w) => w.id === el.dataset.id)[el.dataset.k] = +el.dataset.v; await save(); render(); },
+  call: async (el) => { S.data.wants.find((w) => w.id === el.dataset.id).st = el.dataset.v; await save(); S.sheet = null; render(); },
+  delwant: async (el) => {
+    if (!confirm('Delete this item?')) return;
+    S.data.wants = S.data.wants.filter((w) => w.id !== el.dataset.id);
+    await save(); S.sheet = null; render();
+  },
   tick: async (el) => { const d = S.data.check.done; d[el.dataset.id] = !d[el.dataset.id]; S.signed = d[el.dataset.id] ? el.dataset.id : null; await save(); render(); S.signed = null; },
   payreset: async () => { S.data.check.amounts = {}; await save(); render(); },
   focus: (el) => { S.focus = el.dataset.id; render(); },
@@ -672,6 +835,33 @@ const FORM = {
     }
     await save(); S.sheet = null; render();
   },
+  async newcar(f) {
+    const name = f.name.value.trim(), price = num(f.price.value);
+    if (!name || !price) return formError(f, 'Type the car and its price, or add one from the list.');
+    S.data.drive.sel = S.data.cars.push(newCar(core.guessCar(name, price, f.size.value))) - 1;
+    await save(); S.sheet = null; render();
+  },
+  async car(f) {
+    const c = theCar(), name = f.name.value.trim(), price = num(f.price.value);
+    if (!name || !price) return formError(f, 'The car needs a name and a price.');
+    Object.assign(c, { name, price, dep: Math.min(c.dep, price) });
+    for (const k of ['ins', 'service', 'wear', 'tax', 'use']) c[k] = num(f[k].value);
+    await save(); S.sheet = null; render();
+  },
+  async want(f) {
+    const name = f.name.value.trim(), id = f.dataset.id;
+    if (!name) return formError(f, 'Type what it is.');
+    const w = id ? S.data.wants.find((x) => x.id === id) : { id: uid(), st: 'cool', have: null, use: null, from: Date.now() };
+    const before = { ...w };
+    Object.assign(w, { name, price: num(f.price.value), why: f.why.value.trim(), pic: f.pic.value, photo: S.draft.photo });
+    if (f.wait) w.wait = +f.wait.value;
+    if (!id) S.data.wants.push(w);
+    try { await save(); } catch { // the phone's storage is full
+      if (id) Object.assign(w, before); else S.data.wants.pop();
+      return formError(f, 'There\'s no room left to save this. Use a drawing in place of the photo.');
+    }
+    S.sheet = null; render();
+  },
   async plan(f) {
     const p = S.data.payday;
     p.income = num(f._income.value);
@@ -686,7 +876,9 @@ const FORM = {
   },
 };
 
-const IMPORTABLE = { accounts: 'accounts', lines: 'balances', goals: 'goals', payday: 'payday plan' };
+const formError = (f, text) => { f.querySelector('.error').textContent = text; f.querySelector('.error').scrollIntoView({ block: 'nearest' }); };
+
+const IMPORTABLE = { accounts: 'accounts', lines: 'balances', goals: 'goals', payday: 'payday plan', wants: 'wants list' };
 async function importFile(file) {
   let incoming;
   try { incoming = JSON.parse(await file.text()); } catch { return alert('That file could not be read.'); }
@@ -695,6 +887,7 @@ async function importFile(file) {
   if (!confirm(`Replace your ${keys.map((k) => IMPORTABLE[k]).join(', ')} with the ones in this file?`)) return;
   for (const k of keys) S.data[k] = incoming[k];
   if (keys.includes('payday')) S.data.check.amounts = {};
+  if (keys.includes('wants')) for (const w of S.data.wants) w.from ??= Date.now(); // waits start the day the list is loaded
   await save(); S.sheet = null; render();
 }
 
@@ -706,7 +899,7 @@ root.addEventListener('click', (e) => {
 });
 
 swipe({
-  page: 'main.scroll', skip: 'input:focus, .turn', still: () => document.documentElement.classList.contains('still'),
+  page: 'main.scroll', skip: 'input:focus, .turn, #stage, .side, [type=range]', still: () => document.documentElement.classList.contains('still'),
   parts: () => { const main = root.querySelector('main.scroll'); main?.classList.remove('enter'); return main ? [main] : []; }, // the swipe is the entrance
 });
 root.addEventListener('submit', async (e) => {
@@ -718,15 +911,23 @@ root.addEventListener('submit', async (e) => {
 });
 
 root.addEventListener('input', (e) => {
-  if (e.target.dataset.input === 'price') {
-    S.price = e.target.value;
-    // The stamp only comes down again when the answer changes, not on every digit.
-    const box = root.querySelector('.verdict'), was = box.querySelector('.stamp')?.textContent;
-    box.innerHTML = verdictHtml();
-    const now = box.querySelector('.stamp');
-    if (now && now.textContent === was) now.style.animation = 'none';
+  const t = e.target, f = t.form, key = t.dataset.car;
+  if (key) {
+    const v = num(t.value), c = theCar(), d = S.data.drive;
+    if (key === 'dep' || key === 'depr') c.dep = Math.min(c.price, v);
+    else if (key === 'wpay' || key === 'wbills') S.what = { pay: num(document.getElementById('wpay').value), bills: num(document.getElementById('wbills').value) };
+    else d[key] = key === 'rate' ? Math.min(20, v) : v;
+    return paintCar();
   }
+  if (t.dataset.input === 'wname' && !S.draft.picked && !S.draft.photo) { // the drawing follows the name until one is picked
+    f.pic.value = core.pictureFor(t.value);
+    document.getElementById('preview').innerHTML = drawing(f.pic.value);
+  }
+  if (f?.dataset.form === 'want' && t.name === 'price' && f.wait && !S.draft.waited) f.wait.value = core.suggestWait(num(t.value));
+  if (t.name === 'wait') S.draft.waited = true;
+  if (t.name === 'pic') { S.draft = { ...S.draft, picked: true, photo: undefined }; document.getElementById('preview').innerHTML = drawing(t.value); }
 });
+root.addEventListener('focusout', (e) => { if (e.target.dataset.car) setTimeout(() => S.tab === 'car' && paintCar()); }); // tidy the number once you leave the box
 
 root.addEventListener('change', async (e) => {
   if (e.target.matches('[data-from]')) {
@@ -734,6 +935,17 @@ root.addEventListener('change', async (e) => {
     return e.target.focus();
   }
   if (e.target.dataset.input === 'import') return importFile(e.target.files[0]);
+  if (e.target.dataset.car) return save();
+  const file = e.target.files?.[0], bad = () => alert('That photo could not be used. Try another one.');
+  if (e.target.dataset.input === 'wphoto' && file) {
+    try { S.draft.photo = await shrink(file, 320, true); document.getElementById('preview').innerHTML = picture(S.draft); } catch { bad(); }
+    return;
+  }
+  if (e.target.dataset.input === 'carphoto' && file) {
+    const c = theCar(), old = c.photo;
+    try { c.photo = await shrink(file, 900); await save(); } catch { c.photo = old; bad(); }
+    return paintCar();
+  }
   const id = e.target.dataset.pay;
   if (!id) return;
   S.data.check.amounts[id] = e.target.value;

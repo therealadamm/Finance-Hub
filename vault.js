@@ -6,7 +6,8 @@ const BIO = 'fh.bio';
 const ROUNDS = 600000;
 const te = new TextEncoder();
 const td = new TextDecoder();
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+// One byte at a time: spreading a big array (photos) into fromCharCode overflows the stack.
+const b64 = (buf) => { let s = ''; for (const b of new Uint8Array(buf)) s += String.fromCharCode(b); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 export const exists = () => localStorage.getItem(STORE) !== null;

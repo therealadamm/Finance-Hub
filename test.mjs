@@ -1,6 +1,7 @@
 // Run: node test.mjs   (made-up numbers, never real balances)
 import assert from 'node:assert/strict';
-import { splitLine, roleTotals, summary, verdict, payday, monthsToFill, nextMilestone, goalSaved, goalLines, parseAmount } from './core.js';
+import { splitLine, roleTotals, summary, payday, monthsToFill, nextMilestone, goalSaved, goalLines, parseAmount,
+  isBill, billsTotal, instalment, carCost, guessCar, CARS, daysLeft, wantAnswer, suggestWait, pictureFor } from './core.js';
 import { turn } from './swipe.js';
 
 const lines = [
@@ -22,13 +23,6 @@ const s = summary({ lines });
 assert.equal(s.free, 900);
 assert.equal(s.cash, 4300);
 assert.equal(s.netWorth, 4300 + 900 + 1200);
-
-const ctx = { guiltfree: 800, buffer: 100, refill: 400, pace: 1000 };
-assert.equal(verdict(500, ctx).tone, 'yes');
-assert.equal(verdict(850, ctx).tone, 'warn');
-assert.match(verdict(2000, ctx).title, /3 months/);
-assert.equal(verdict(9000, ctx).tone, 'no');
-assert.equal(verdict(0, ctx).tone, 'none');
 
 const plan = { income: 1100, items: [{ id: 'b', amount: 100, kind: 'bill' }, { id: 'a', amount: 600 }, { id: 'g', amount: 400, kind: 'goal' }] };
 const p = payday(plan, { done: { a: true }, amounts: { g: '300' } });
@@ -71,5 +65,43 @@ assert.equal(turn(120, 0, 390), -1);
 assert.equal(turn(-40, -0.6, 390), 1); // a quick flick is enough
 assert.equal(turn(-40, 0, 390), 0);
 assert.equal(turn(-60, 0.6, 390), 0); // pulled back before letting go
+
+// Car: bills come from the payday lines, and a tick always wins over the guess.
+const pays = [{ name: 'Rent', amount: 500 }, { name: 'ASB', amount: 300 }, { name: 'Trip', amount: 200, kind: 'goal' }, { name: 'Fun', amount: 100, kind: 'guiltfree' }];
+assert.deepEqual(pays.map(isBill), [true, false, false, false]);
+assert.equal(billsTotal([...pays, { name: 'ASB loan', amount: 50, bill: true }, { name: 'Gym', amount: 90, bill: false }]), 550);
+
+const near = (a, b, by = 1) => assert.ok(Math.abs(a - b) <= by, `${a} is not near ${b}`);
+const flat = { rate: 2.9, flat: true, km: 1000, toll: 100 };
+near(instalment(42800, flat, 5), 816.77, 0.01); // (42,800 + 2.9% x 5 years) / 60
+near(instalment(42800, { rate: 5.5, flat: false }, 5), 817.53, 0.01); // the same loan, quoted the other way
+assert.equal(instalment(0, flat, 5), 0);
+assert.equal(instalment(1200, { rate: 0, flat: false }, 1), 100);
+
+const saga = { ...CARS[2], dep: 10000, years: 5 };
+const over = carCost(saga, flat, 3000, 1000);
+assert.equal(over.budget, 800); // 60% of 3,000, minus bills
+assert.equal(over.fits, false);
+near(over.left, 3000 - 1000 - over.total);
+assert.ok(carCost({ ...saga, dep: over.needDown }, flat, 3000, 1000).fits); // the advice it gives really works
+assert.ok(!carCost({ ...saga, dep: over.needDown - 200 }, flat, 3000, 1000).fits);
+assert.ok(carCost(saga, flat, over.needPay, 1000).fits);
+assert.equal(carCost(saga, flat, 2000, 1100).needDown, null); // running costs alone are too much
+assert.equal(guessCar('X', 100000, 'suv').ins, 2900);
+
+// Wants: wait, then need, then use, then money.
+const day = 864e5, want = { st: 'cool', from: 0, wait: 3, price: 500, have: null, use: null }, purse = { guiltfree: 200, refill: 150 };
+assert.equal(daysLeft(want, day), 2);
+assert.equal(wantAnswer(want, purse, day).is, 'wait');
+assert.equal(wantAnswer(want, purse, 3 * day).is, 'ask');
+Object.assign(want, { st: 'later', have: 0, use: 1 });
+assert.deepEqual(wantAnswer(want, purse), { is: 'save', months: 2 });
+assert.deepEqual(wantAnswer(want, { guiltfree: 600, refill: 0 }), { is: 'yes', stays: 100 });
+assert.equal(wantAnswer(want, { guiltfree: 0, refill: 0 }).months, null);
+assert.equal(wantAnswer({ ...want, have: 1 }, purse).is, 'later');
+assert.equal(wantAnswer({ ...want, use: 0 }, purse).is, 'no');
+assert.equal(wantAnswer({ ...want, price: 0 }, purse).is, 'price');
+assert.deepEqual([80, 100, 500].map(suggestWait), [3, 14, 30]);
+for (const [name, pic] of [['Monitor Light Bar', 'lightbar'], ['CMF Headphone Pro', 'phones'], ['Pixel 9a', 'phone'], ['Table lamp', 'lamp'], ['iPad', 'tablet'], ['Kasut futsal', 'shoes'], ['Capo', 'guitar'], ['Gym bench', 'bench'], ['Wireless charger', 'charger'], ['Something odd', 'parcel']]) assert.equal(pictureFor(name), pic, name);
 
 console.log('all good');

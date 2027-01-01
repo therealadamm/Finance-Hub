@@ -155,7 +155,6 @@ const VIEWS = {
   lift: { at: [-3, 5, 62], to: [-3, 12, 0] },
   home: { at: [-9, 19, 47], to: [-8.6, 10.6, 0] },
   pay: { at: [-38, 13, 34], to: [-2, 9.6, -6] },
-  afford: { at: [34, 26, 30], to: [-1, 8.5, -6] },
 };
 const cam = { at: [...VIEWS.lift.at], to: [...VIEWS.lift.to], yaw: 0.35, spin: 0, hold: false, tilt: 0 };
 const lit = [0, 0, 0];
