@@ -1,5 +1,5 @@
 // Caches the app's own files so it opens offline. Never touches your data.
-const CACHE = 'finance-v15';
+const CACHE = 'finance-v16';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'city.js', 'vault.js', 'swipe.js', 'car3d.js', 'pictures.js', 'vendor/three.min.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png',
   'art/lift.jpg', 'art/bodoni-moda.woff2', 'art/hanken-grotesk.woff2',

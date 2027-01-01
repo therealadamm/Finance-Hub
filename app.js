@@ -419,8 +419,8 @@ function paintCar() {
   const stamp = !income ? '' : t.fits ? 'Approved' : 'Wait', gap = n(rm(Math.abs(t.budget - t.total)));
   const say = !income ? 'Add your take-home pay in Payday, or try a salary below.' : t.fits ? `It's ${gap} a month under your car budget.`
     : `It's ${gap} a month over your car budget. It fits ${t.needDown === null ? '' : `with <b>${rm(t.needDown)}</b> down, or `}once your pay is <b>${n(rm(t.needPay))}</b>.`;
-  $('verdict').innerHTML = `<span class="note">Total cost of this car (TCO)</span><p class="big">${rm(t.total)}<small> a month</small></p>
-    <div class="versus"><span>Your car budget</span><strong>${n(rm(Math.max(0, t.budget)))} a month</strong></div>
+  $('verdict').innerHTML = `<span class="note">Total cost of this car (TCO)</span><p class="big">${rm(t.total)}<small> a month</small></p><p class="working">${rm(t.parts.loan)} loan + ${rm(Math.round(t.total) - Math.round(t.parts.loan))} to run it</p>
+    <div class="versus"><span>Your car budget</span><strong>${n(rm(Math.max(0, t.budget)))} a month</strong></div>${income ? `<p class="working">60% of your ${n(rm(income))} pay is ${n(rm(income * core.LIMIT))}, minus ${n(rm(due))} bills</p>` : ''}
     <span class="vtitle">${!income ? 'How much do you earn?' : t.fits ? 'Yes, you can afford it' : 'Not yet'}</span><p class="note">${say}</p>${stamp ? `<span class="stamp flow ${t.fits ? 'yes' : 'warn'}" ${stamp === stamped ? 'style="animation:none"' : ''} aria-hidden="true">${stamp}</span>` : ''}`;
   stamped = stamp;
 
